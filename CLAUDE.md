@@ -96,7 +96,7 @@ type Pattern interface {
 | `hstripes` / `hstripes-fine` | 隨機顏色的橫條紋，每格重新排列（寬 4 / 1 像素） |
 | `cross` / `cross-fine` | 直條紋 XOR 橫條紋，形成十字格紋（寬 4 / 1 像素） |
 | `solid-cycle` | 全螢幕紅 → 綠 → 藍 → 白 → 黑輪播 |
-| `color-flash` | 每格依序切換紅 → 綠 → 藍 → 白 → 黑（類似 JScreenFix 的快速變色；60Hz 時每種顏色 1/60 秒） |
+| `color-flash` | 每格依序切換紅 → 綠 → 藍 → 白 → 黑（60Hz 時每種顏色 1/60 秒） |
 | `moving-bar` | 黑底白色色條，先水平掃過、再垂直掃過，交替進行 |
 
 - 條紋顏色從 8 種「子像素全開 / 全關」組合中隨機選（黑、紅、綠、藍、青、洋紅、黃、白），讓每個 R / G / B 子像素都在全亮與全暗之間切換。
@@ -231,7 +231,8 @@ go build -trimpath -ldflags "-s -w -H windowsgui" -o dist/go-screen-burn-in-fixe
 ## 14. 局部修復（2026-12-09）
 
 - 使用者看了 JScreenFix（網頁上可拖曳的小方塊閃爍）後要求加入。選單「模式」第二個是「局部修復」（英文 Spot repair）。
-- 黑底上只在小方塊裡播放一個 Burn-In 圖樣（選單單選，預設 `rgb-noise`），方塊外全黑（使用者選擇）。同時新增圖樣 `color-flash`（JScreenFix 式變色），Burn-In 也能用。
+- 黑底上只在小方塊裡播放一個 Burn-In 圖樣（選單單選，預設 `rgb-noise`），方塊外全黑（使用者選擇）。同時新增圖樣 `color-flash`（每格切換紅綠藍白黑），Burn-In 也能用。
+- **JScreenFix 的實際做法**（2026-12-09 讀 `jscreenfix.com/js/jscreenfix-vanilla.js` 查證）：256×256 CSS px 的畫布，每 10 ms 用 xorshift 亂數讓每個像素在 8 種「子像素全開／全關」顏色中隨機選一種（128×128 圖塊重複鋪滿），等同我們的 `rgb-noise`。`color-flash` 是當初誤以為它是整塊輪流變色而加的，不是 JScreenFix 的做法。
 - 方塊放在這個螢幕的標記位置（`MonitorMarks`），每個標記一個；沒有標記時放在畫面中央。**播放時拖曳、點空白處新增、右鍵移除都直接改寫標記並存檔**（標記＝有問題的位置）；全部移除後不畫方塊（中央的預設方塊也不出現），資訊列提示點一下新增。
 - 設定：`spotPattern`、`spotSize`（16–512，選項 `spotSizeChoices`，預設 128）、`spotTimerSeconds`（預設 20 分鐘，與 Burn-In 的播放時間分開）；時間到後的動作、螢幕保護與 Burn-In 共用。選單下方三列由 `bottomItems` 共用。
 - 按鍵：Esc、空白鍵暫停、← → 切換圖樣、滾輪或 + / - 改大小、H、按住 S。游標移動或拖曳時顯示，停 3 秒後隱藏（`-windowed` 一直顯示）。
@@ -298,4 +299,4 @@ go build -trimpath -ldflags "-s -w -H windowsgui" -o dist/go-screen-burn-in-fixe
 - [x] EDID 原生解析度：也讀 CTA-861 與 DisplayID（Type I / VII）擴充區塊，取像素最多的詳細時序（超寬螢幕常把原生模式放在擴充區塊）
 - [x] 使用者手動測試（Windows）：全螢幕、選單操作、螢幕保護、檢查模式、多螢幕、真的關機 / 睡眠
 - [x] 局部修復模式與 `color-flash` 圖樣（第 14 節，2026-12-09）
-- [ ] 局部修復的實機確認（Windows）
+- [x] 局部修復的實機確認（Windows，2026-12-09 使用者確認）

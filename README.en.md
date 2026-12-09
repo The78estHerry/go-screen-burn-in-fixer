@@ -40,7 +40,7 @@ A 3-second preview video of every screen is in [`previews/`](previews/README.md)
 | `hstripes` / `hstripes-fine` | Randomly colored horizontal stripes (4 px / 1 px wide) |
 | `cross` / `cross-fine` | Vertical and horizontal stripes combined into a cross grid (4 px / 1 px wide) |
 | `solid-cycle` | Full screen red → green → blue → white → black |
-| `color-flash` | Rapid flashing: red, green, blue, white, black every frame (similar to JScreenFix) |
+| `color-flash` | Rapid flashing: red, green, blue, white, black every frame |
 | `moving-bar` | A white bar on black, sweeping horizontally and vertically in turn |
 
 ### Test screens
@@ -178,7 +178,7 @@ Press Enter to confirm, Esc to cancel.
 
 When only a few pixels are stuck, there is no need to flash the whole screen. Spot repair plays a burn-in pattern only inside **small squares** and keeps the rest of the screen black (easier on the eyes, and OLED pixels that are off do not age).
 
-- In the menu, pick one pattern (default `rgb-noise`; `color-flash` is rapid color flashing similar to JScreenFix) and the square size (16–512 pixels, default 128).
+- In the menu, pick one pattern (default `rgb-noise`: every subpixel randomly fully on or off, the same as the JScreenFix square) and the square size (16–512 pixels, default 128).
 - One square is placed at each mark made in [Test screens](#test-screens); with no marks, one square appears in the center.
 - While playing, drag a square to move it, click an empty area to add one, or right-click a square to remove it. These changes are saved as the marks, so later tests and spot repairs use them too.
 - Play time (default 20 minutes) is set separately from burn-in repair; **When done** is shared with burn-in repair.

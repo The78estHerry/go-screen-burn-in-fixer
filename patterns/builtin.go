@@ -88,7 +88,8 @@ func (solidCycle) Draw(dst *ebiten.Image, st State) {
 	dst.Fill(solidColors[i])
 }
 
-// colorFlash：每一格依序切換紅 → 綠 → 藍 → 白 → 黑（類似 JScreenFix 的快速變色）。
+// colorFlash：每一格依序切換紅 → 綠 → 藍 → 白 → 黑。
+// （JScreenFix 的方塊其實是每個像素隨機 8 色、約每 10 ms 換一次，等同 rgb-noise；這個圖樣不是它的做法。）
 // 和 solid-cycle 用同樣的顏色，但每格就換一次（60Hz 螢幕每種顏色只停 1/60 秒），
 // 讓每個子像素以最快的速度在全亮與全暗之間切換。
 type colorFlash struct{}
