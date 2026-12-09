@@ -40,6 +40,7 @@ A 3-second preview video of every screen is in [`previews/`](previews/README.md)
 | `hstripes` / `hstripes-fine` | Randomly colored horizontal stripes (4 px / 1 px wide) |
 | `cross` / `cross-fine` | Vertical and horizontal stripes combined into a cross grid (4 px / 1 px wide) |
 | `solid-cycle` | Full screen red → green → blue → white → black |
+| `color-flash` | Rapid flashing: red, green, blue, white, black every frame (similar to JScreenFix) |
 | `moving-bar` | A white bar on black, sweeping horizontally and vertically in turn |
 
 ### Test screens
@@ -119,7 +120,7 @@ Requires a graphical desktop (X11, or XWayland under Wayland) and OpenGL, includ
 
 1. Run `go-screen-burn-in-fixer.exe`.
 2. Read the warning screen and press any key.
-3. In the settings menu choose a mode: **Burn-in repair**, **Test screens** or **Screensaver only**, then tick the monitors and items to use. The item under the mouse is previewed live on the right.
+3. In the settings menu choose a mode: **Burn-in repair**, **Spot repair**, **Test screens** or **Screensaver only**, then tick the monitors and items to use. The item under the mouse is previewed live on the right.
 4. Press **Start** / **Start test** or Enter to play full screen on the selected monitors. Settings are saved to `go-screen-burn-in-fixer.json` next to the exe and reused next time.
 
 The settings menu can be used entirely from the keyboard: ↑↓ select, ←→ adjust, Space toggle, Enter start, Esc quit.
@@ -173,6 +174,30 @@ Press Enter to confirm, Esc to cancel.
 | H | Show / hide the info bar (current pattern, remaining time, FPS) |
 | Hold S | Show the info bar while held |
 
+### Spot repair
+
+When only a few pixels are stuck, there is no need to flash the whole screen. Spot repair plays a burn-in pattern only inside **small squares** and keeps the rest of the screen black (easier on the eyes, and OLED pixels that are off do not age).
+
+- In the menu, pick one pattern (default `rgb-noise`; `color-flash` is rapid color flashing similar to JScreenFix) and the square size (16–512 pixels, default 128).
+- One square is placed at each mark made in [Test screens](#test-screens); with no marks, one square appears in the center.
+- While playing, drag a square to move it, click an empty area to add one, or right-click a square to remove it. These changes are saved as the marks, so later tests and spot repairs use them too.
+- Play time (default 20 minutes) is set separately from burn-in repair; **When done** is shared with burn-in repair.
+- With several monitors, each monitor uses its own marks; the pattern, pause and square size stay in sync.
+
+| Key | Action |
+|---|---|
+| Esc | Back to the settings menu (quits when started with command-line options) |
+| Space | Pause / resume |
+| ← / → | Previous / next pattern |
+| Drag | Move a square |
+| Click an empty area | Add a square (keep the button down to drag it) |
+| Right-click | Remove a square |
+| Wheel, + / - | Make the squares bigger / smaller |
+| H | Show / hide the info bar |
+| Hold S | Show the info bar while held |
+
+The mouse pointer shows while moving or dragging and hides after 3 seconds.
+
 ### Test screens
 
 - Tick the items to test; they run in order. For items with several steps (e.g. near-black has 4), the seconds are per step.
@@ -196,7 +221,7 @@ Press Enter to confirm, Esc to cancel.
 | H | Show / hide the info bar |
 | Hold S | Show the info bar while held |
 
-Marks are saved and kept the next time, so you can check the same spot again after running the burn-in patterns. They can be cleared in the test menu.
+Marks are saved and kept the next time, so you can check the same spot again after running the burn-in patterns; [spot repair](#spot-repair) also places its squares at the marks. They can be cleared in the test or spot repair menu.
 
 ### Info bar
 
@@ -221,7 +246,7 @@ Text on the countdown, warning, message screens and the info bar slowly dims and
 
 ### Command-line options
 
-Running with playback options (`-program`, `-timer`, `-after`, `-screensaver`, `-monitor`, `-check`, `-shuffle`) skips the warning screen and settings menu and starts playing right away, which is handy for scheduled tasks. These options apply only to that run and do not change the settings file:
+Running with playback options (`-program`, `-timer`, `-after`, `-screensaver`, `-monitor`, `-check`, `-spot`, `-shuffle`) skips the warning screen and settings menu and starts playing right away, which is handy for scheduled tasks. These options apply only to that run and do not change the settings file:
 
 ```
 go-screen-burn-in-fixer.exe -program "gray-noise:600,vstripes:300,solid-cycle:120" -timer 30m -after screensaver
@@ -244,6 +269,8 @@ go-screen-burn-in-fixer.exe -monitor all -shuffle -timer 1h -after sleep
 | `-dry-run` | For testing: do not actually shut down or sleep |
 | `-countdown` | Countdown before shutdown / sleep (default `60s`) |
 | `-check` | Start testing right away, e.g. `"gray-field:10,gray-steps:manual,white"` (seconds per step or `manual`; omitted values use the menu settings). Quits when finished or on Esc |
+| `-spot` | Start spot repair right away with the given pattern in the squares, e.g. `rgb-noise`. Use `-timer` for the play time (default: the menu setting) |
+| `-spot-size` | Spot repair square size (16–512 pixels) |
 | `-gray-levels` | Number of gray steps (2–256) |
 | `-gray-min` / `-gray-max` | Darkest and brightest value for gray-field (0–255) |
 | `-gray-field-steps` | Number of gray-field steps (4–15) |

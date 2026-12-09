@@ -24,6 +24,7 @@ const (
 	ModeBurnIn      Mode = "burnin"      // 播放 Burn-In 圖樣，時間到執行後續動作
 	ModeCheck       Mode = "check"       // 依序顯示檢查畫面
 	ModeScreensaver Mode = "screensaver" // 只播螢幕保護畫面
+	ModeSpot        Mode = "spot"        // 局部修復：黑底上只在小方塊裡播放 Burn-In 圖樣
 )
 
 // Manual 是檢查項目秒數的特殊值：手動，按 Enter 或空白鍵才進行下一階。
@@ -90,6 +91,11 @@ type Config struct {
 	LegacyTimerMinutes int `json:"timerMinutes,omitempty"`
 
 	InfoBar int `json:"infoBar"` // 資訊列：InfoHidden、InfoAlways 或顯示秒數
+
+	// 局部修復：方塊放在標記（MonitorMarks）的位置，沒有標記時放在畫面中央。
+	SpotPattern      string `json:"spotPattern"`      // 方塊裡播放的圖樣
+	SpotSize         int    `json:"spotSize"`         // 方塊邊長（螢幕像素）
+	SpotTimerSeconds int    `json:"spotTimerSeconds"` // 播放時間（秒）；時間到後的動作與 Burn-In 共用
 }
 
 // 選單中可選擇的數值。
@@ -100,6 +106,14 @@ var (
 	checkSecondsChoices = []int{Manual, 5, 10, 15, 20, 30, 45, 60, 120}
 	infoBarChoices      = []int{InfoHidden, 3, 5, 10, InfoAlways}
 	shuffleSliceChoices = []int{program.RandomSlice, 10, 20, 30, 60}
+	spotSizeChoices     = []int{16, 32, 48, 64, 96, 128, 192, 256, 384, 512}
+)
+
+// 局部修復的預設值。
+const (
+	DefaultSpotPattern      = "rgb-noise"
+	DefaultSpotSize         = 128
+	DefaultSpotTimerSeconds = 20 * 60
 )
 
 // MaxTimerSeconds 是播放時間的上限（選單可以直接輸入任意時間）。
@@ -124,6 +138,10 @@ func DefaultConfig() Config {
 		GrayMax:      checks.DefaultGrayMax,
 		GrayFieldN:   checks.DefaultGrayFieldSteps,
 		InfoBar:      5,
+
+		SpotPattern:      DefaultSpotPattern,
+		SpotSize:         DefaultSpotSize,
+		SpotTimerSeconds: DefaultSpotTimerSeconds,
 	}
 	for _, p := range patterns.All() {
 		c.Segments = append(c.Segments, SegmentConfig{Pattern: p.Name(), Enabled: true, Seconds: int(program.DefaultSegment.Seconds())})
@@ -185,7 +203,7 @@ func (c *Config) normalize() {
 	def := DefaultConfig()
 	l, _ := i18n.Parse(c.Lang)
 	c.Lang = string(l)
-	if c.Mode != ModeBurnIn && c.Mode != ModeCheck && c.Mode != ModeScreensaver {
+	if c.Mode != ModeBurnIn && c.Mode != ModeCheck && c.Mode != ModeScreensaver && c.Mode != ModeSpot {
 		c.Mode = def.Mode
 	}
 	c.GrayLevels = checks.ClampGrayLevels(c.GrayLevels)
@@ -224,6 +242,13 @@ func (c *Config) normalize() {
 		c.TimerSeconds = def.TimerSeconds
 	}
 	c.ShuffleSlice = nearest(shuffleSliceChoices, c.ShuffleSlice)
+	if _, ok := patterns.Get(c.SpotPattern); !ok {
+		c.SpotPattern = def.SpotPattern
+	}
+	c.SpotSize = ClampSpotSize(c.SpotSize)
+	if c.SpotTimerSeconds <= 0 || c.SpotTimerSeconds > MaxTimerSeconds {
+		c.SpotTimerSeconds = def.SpotTimerSeconds
+	}
 	if c.LegacyMonitor > 0 && (len(c.Monitors) == 0 || len(c.Monitors) == 1 && c.Monitors[0] == 0) {
 		c.Monitors = []int{c.LegacyMonitor}
 	}
@@ -283,6 +308,19 @@ func (c *Config) ClearMarks() {
 // Timer 回傳播放時間。
 func (c Config) Timer() time.Duration {
 	return time.Duration(c.TimerSeconds) * time.Second
+}
+
+// SpotTimer 回傳局部修復的播放時間。
+func (c Config) SpotTimer() time.Duration {
+	return time.Duration(c.SpotTimerSeconds) * time.Second
+}
+
+// ClampSpotSize 把局部修復的方塊邊長限制在選項的範圍內（0 或負數代表預設值）。
+func ClampSpotSize(v int) int {
+	if v <= 0 {
+		return DefaultSpotSize
+	}
+	return min(max(v, spotSizeChoices[0]), spotSizeChoices[len(spotSizeChoices)-1])
 }
 
 // CheckStep 是檢查流程中的一階。

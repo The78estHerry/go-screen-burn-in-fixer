@@ -56,7 +56,7 @@ func TestAt(t *testing.T) {
 
 func TestDefault(t *testing.T) {
 	p := Default()
-	if len(p) != 10 {
-		t.Errorf("Default() 有 %d 段，預期 10 段", len(p))
+	if len(p) != 11 {
+		t.Errorf("Default() 有 %d 段，預期 11 段", len(p))
 	}
 }

@@ -29,7 +29,7 @@ const (
 	colValue   = 160.0 // 設定值
 	colRight   = 480.0 // 下方設定右半部的標籤
 	rowList    = 212.0 // 清單第一列的 y
-	rowHeight  = 30.0  // 清單列高
+	rowHeight  = 28.0  // 清單列高（圖樣 11 個時最後一列要在分隔線 530 之上）
 	secondsX   = 430.0 // 每段秒數選擇器
 	previewX   = 640.0 // 預覽框
 	previewY   = 176.0
@@ -46,6 +46,7 @@ type menuScene struct {
 	errMsg     string
 	quit       bool
 	previewImg *ebiten.Image
+	spotImg    *ebiten.Image // 局部修復預覽的方塊
 	saverStart time.Time
 
 	startIdx    int    // 開始按鈕在 items 中的位置
@@ -71,6 +72,8 @@ func (m *menuScene) items(a *App) []item {
 	switch cfg.Mode {
 	case ModeCheck:
 		items = append(items, m.checkItems(cfg)...)
+	case ModeSpot:
+		items = append(items, m.spotItems(cfg)...)
 	default:
 		items = append(items, m.burnInItems(cfg)...)
 	}
@@ -91,7 +94,7 @@ func (m *menuScene) modeRow(cfg *Config) item {
 	modes := []struct {
 		mode  Mode
 		label string
-	}{{ModeBurnIn, i18n.T("Burn-In 修復", "Burn-in repair")}, {ModeCheck, i18n.T("檢查畫面", "Test screens")}, {ModeScreensaver, i18n.T("只播螢幕保護", "Screensaver only")}}
+	}{{ModeBurnIn, i18n.T("Burn-In 修復", "Burn-in repair")}, {ModeSpot, i18n.T("局部修復", "Spot repair")}, {ModeCheck, i18n.T("檢查畫面", "Test screens")}, {ModeScreensaver, i18n.T("只播螢幕保護", "Screensaver only")}}
 	var clicks []clickArea
 	var draws []func(*painter)
 	x := colValue
@@ -393,20 +396,27 @@ func (m *menuScene) burnInItems(cfg *Config) []item {
 		}
 	}, saverOnly)...)
 
+	return append(items, m.bottomItems(cfg, &cfg.TimerSeconds, saverOnly)...)
+}
+
+// bottomItems：下方的播放時間、資訊列、時間到後、螢幕保護設定（Burn-In、局部修復、只播螢幕保護共用）。
+// timer 是這個模式的播放時間；disabled 時播放時間與時間到後的動作變暗（只播螢幕保護用不到）。
+func (m *menuScene) bottomItems(cfg *Config, timer *int, disabled bool) []item {
+	var items []item
 	// 播放時間 | 資訊列
 	{
 		y := rowBottom1
-		dec := func() { m.commitEdit(); cfg.TimerSeconds = stepSorted(timerSecondsChoices, cfg.TimerSeconds, -1) }
-		inc := func() { m.commitEdit(); cfg.TimerSeconds = stepSorted(timerSecondsChoices, cfg.TimerSeconds, 1) }
+		dec := func() { m.commitEdit(); *timer = stepSorted(timerSecondsChoices, *timer, -1) }
+		inc := func() { m.commitEdit(); *timer = stepSorted(timerSecondsChoices, *timer, 1) }
 		value := func() string {
 			if m.editKey == "timer" {
 				return m.editing + "▏"
 			}
-			return formatTimer(cfg.TimerSeconds)
+			return formatTimer(*timer)
 		}
-		clicks, d := selector(colValue, y, 200, value, dec, inc, saverOnly)
+		clicks, d := selector(colValue, y, 200, value, dec, inc, disabled)
 		items = append(items, item{
-			row: ui.Rect{X: 20, Y: y - 6, W: 430, H: 34}, left: dec, right: inc, clicks: clicks, disabled: saverOnly,
+			row: ui.Rect{X: 20, Y: y - 6, W: 430, H: 34}, left: dec, right: inc, clicks: clicks, disabled: disabled,
 			edit: &numEdit{
 				key: "timer",
 				accept: func(buf string, r rune) bool {
@@ -414,20 +424,20 @@ func (m *menuScene) burnInItems(cfg *Config) []item {
 				},
 				apply: func(buf string) {
 					if n, ok := parseTimerInput(buf); ok {
-						cfg.TimerSeconds = min(n, MaxTimerSeconds)
+						*timer = min(n, MaxTimerSeconds)
 					}
 				},
 				hint: fmt.Sprintf(i18n.T("可直接輸入：90（分鐘）、10s（秒）、3m（分鐘）、3h（小時）、2:30（時:分）、1m30s，最長 %d 小時", "Type a value: 90 (minutes), 10s (seconds), 3m (minutes), 3h (hours), 2:30 (h:mm), 1m30s; up to %d hours"), MaxTimerSeconds/3600),
 			},
 			draw: func(p *painter, focused, _ bool) {
-				p.text(i18n.T("播放時間", "Play time"), colLabel, y, 17, dimColor(saverOnly), ui.Left)
+				p.text(i18n.T("播放時間", "Play time"), colLabel, y, 17, dimColor(disabled), ui.Left)
 				d(p)
 				if focused {
 					p.text(i18n.T("可直接輸入", "type a value"), colValue+210, y+3, 13, ui.ColorDim, ui.Left)
 				}
 			},
 		})
-		items = append(items, infoBarRow(cfg, y, saverOnly))
+		items = append(items, infoBarRow(cfg, y, disabled))
 	}
 
 	// 時間到後
@@ -437,7 +447,7 @@ func (m *menuScene) burnInItems(cfg *Config) []item {
 		var draws []func(*painter)
 		x := colValue
 		for _, act := range actions.All {
-			c, w, d := radio(x, y, act.Label(), func() bool { return cfg.After == act }, func() { cfg.After = act }, saverOnly)
+			c, w, d := radio(x, y, act.Label(), func() bool { return cfg.After == act }, func() { cfg.After = act }, disabled)
 			clicks, draws = append(clicks, c), append(draws, d)
 			x += w + 18
 		}
@@ -452,9 +462,9 @@ func (m *menuScene) burnInItems(cfg *Config) []item {
 			}
 		}
 		items = append(items, item{
-			row: ui.Rect{X: 20, Y: y - 6, W: 960, H: 34}, left: cycle(-1), right: cycle(1), clicks: clicks, disabled: saverOnly,
+			row: ui.Rect{X: 20, Y: y - 6, W: 960, H: 34}, left: cycle(-1), right: cycle(1), clicks: clicks, disabled: disabled,
 			draw: func(p *painter, _, _ bool) {
-				p.text(i18n.T("時間到後", "When done"), colLabel, y, 17, dimColor(saverOnly), ui.Left)
+				p.text(i18n.T("時間到後", "When done"), colLabel, y, 17, dimColor(disabled), ui.Left)
 				for _, d := range draws {
 					d(p)
 				}
@@ -482,7 +492,7 @@ func (m *menuScene) burnInItems(cfg *Config) []item {
 				sv.Draw(dst, screensaver.State{Time: time.Since(m.saverStart).Seconds(), Now: time.Now()})
 			}
 		}
-		if saverOnly {
+		if cfg.Mode == ModeScreensaver {
 			m.defaultView = previewSaver
 		}
 		clicks, d := selector(colValue, y, 200, func() string { return cfg.Screensaver }, cycleSaver(-1), cycleSaver(1), false)
@@ -920,6 +930,8 @@ func (m *menuScene) start(a *App) {
 	switch a.cfg.Mode {
 	case ModeScreensaver:
 		a.goSaver()
+	case ModeSpot:
+		a.goSpot(a.cfg.SpotTimer())
 	case ModeCheck:
 		a.goCheck(a.cfg.CheckSequence())
 	default:
@@ -1065,6 +1077,8 @@ func (m *menuScene) Draw(a *App, screen *ebiten.Image) {
 	case ModeCheck:
 		p.text(i18n.T("檢查項目", "Tests"), colLabel, 178, 17, ui.ColorDim, ui.Left)
 		p.text(i18n.T("每階秒數", "Per step"), secondsX+75, 180, 15, ui.ColorDim, ui.Center)
+	case ModeSpot:
+		p.text(i18n.T("方塊裡播放的圖樣（選一個）", "Pattern in the squares (pick one)"), colLabel, 178, 17, ui.ColorDim, ui.Left)
 	default:
 		hdr := dimColor(cfg.Mode == ModeScreensaver)
 		p.text(i18n.T("圖樣", "Patterns"), colLabel, 178, 17, hdr, ui.Left)
@@ -1101,11 +1115,20 @@ func (m *menuScene) Draw(a *App, screen *ebiten.Image) {
 		p.text(sum, previewX, 432, 15, ui.ColorDim, ui.Left)
 	case ModeCheck:
 		p.text(checkSummary(cfg.CheckSequence()), previewX, 432, 15, ui.ColorDim, ui.Left)
+	case ModeSpot:
+		sum := i18n.T("沒有標記：方塊放在畫面中央", "No marks: one square in the center")
+		if n := cfg.MarkCount(); n > 0 {
+			sum = fmt.Sprintf(i18n.T("方塊放在 %d 個標記的位置", "Squares at %d marks"), n)
+		}
+		p.text(sum, previewX, 432, 15, ui.ColorDim, ui.Left)
 	}
 	if m.errMsg != "" {
 		p.text(m.errMsg, colLabel, 652, 17, ui.ColorError, ui.Left)
 	}
 	hint, hintColor := i18n.T("↑↓ 選擇　←→ 調整　空白鍵 勾選", "↑↓ select   ←→ adjust   Space toggle"), color.Color(ui.ColorBorder)
+	if cfg.Mode == ModeSpot {
+		hint = i18n.T("播放時：拖曳 移動方塊　點空白處 新增　右鍵 移除　滾輪 大小　← → 切換圖樣", "While playing: drag move square   click empty area add   right-click remove   wheel size   ← → pattern")
+	}
 	if cfg.Mode == ModeCheck {
 		hint = i18n.T("檢查時：Enter／空白鍵 下一階　← 上一階　Esc 取消　點一下 標記　右鍵拖曳 調整灰階", "During tests: Enter / Space next   ← previous   Esc cancel   click mark   right-drag adjust gray")
 	}
@@ -1208,4 +1231,80 @@ func (m *menuScene) drawPreview(a *App, p *painter, items []item, focus int) {
 	op.GeoM.Translate(float64(int(r.X)), float64(int(r.Y)))
 	p.dst.DrawImage(m.previewImg, op)
 	p.stroke(ui.Rect{X: previewX, Y: previewY, W: previewW, H: previewH}, ui.ColorBorder)
+}
+
+// ── 局部修復 ─────────────────────────────────────────────
+
+// spotItems：圖樣清單（單選）、方塊大小、標記，以及下方共用的播放時間等設定。
+func (m *menuScene) spotItems(cfg *Config) []item {
+	var items []item
+	for i, pt := range patterns.All() {
+		y := rowList + float64(i)*rowHeight
+		sel := func() { cfg.SpotPattern = pt.Name() }
+		c, _, d := radio(colLabel, y+2, pt.Name(), func() bool { return cfg.SpotPattern == pt.Name() }, sel, false)
+		preview := m.spotPreview(pt, cfg)
+		if cfg.SpotPattern == pt.Name() {
+			m.defaultView = preview
+		}
+		row := ui.Rect{X: 30, Y: y - 1, W: 580, H: rowHeight}
+		items = append(items, item{
+			row: row, activate: sel, preview: preview,
+			clicks: []clickArea{c, {row, sel}},
+			draw: func(p *painter, _, _ bool) {
+				d(p)
+				p.text(fitText(pt.Description(), "", descSize, 600-(colLabel+175)), colLabel+175, y+4, descSize, ui.ColorDim, ui.Left)
+			},
+		})
+	}
+
+	// 方塊大小（預覽框下方）
+	{
+		const y = 466.0
+		dec := func() { cfg.SpotSize = step(spotSizeChoices, nearest(spotSizeChoices, cfg.SpotSize), -1) }
+		inc := func() { cfg.SpotSize = step(spotSizeChoices, nearest(spotSizeChoices, cfg.SpotSize), 1) }
+		label := i18n.T("方塊大小", "Square size")
+		lw, _ := ui.Measure(label, 17)
+		selX := previewX + max(100, lw+16)
+		clicks, d := selector(selX, y, previewX+previewW-selX, func() string { return fmt.Sprintf("%d px", cfg.SpotSize) }, dec, inc, false)
+		var preview func(*ebiten.Image, int)
+		if pt, ok := patterns.Get(cfg.SpotPattern); ok {
+			preview = m.spotPreview(pt, cfg)
+		}
+		items = append(items, item{
+			row: ui.Rect{X: previewX - 10, Y: y - 6, W: previewW + 20, H: 32}, left: dec, right: inc, clicks: clicks, preview: preview,
+			draw: func(p *painter, _, _ bool) {
+				p.text(label, previewX, y, 17, ui.ColorDim, ui.Left)
+				d(p)
+			},
+		})
+	}
+
+	// 標記：方塊放在標記的位置（播放時移動、新增、移除方塊也會改寫標記）
+	items = append(items, button(ui.Rect{X: previewX + previewW - 150, Y: 497, W: 150, H: 28}, i18n.T("清除全部標記", "Clear all marks"), false, func() { cfg.ClearMarks() }, cfg.MarkCount() == 0))
+	items[len(items)-1].draw = wrapDraw(items[len(items)-1].draw, func(p *painter) {
+		p.text(fmt.Sprintf(i18n.T("標記 %d 個", "%d marks"), cfg.MarkCount()), previewX, 500, 17, ui.ColorDim, ui.Left)
+	})
+
+	return append(items, m.bottomItems(cfg, &cfg.SpotTimerSeconds, false)...)
+}
+
+// spotPreview 在預覽框中央以實際像素大小畫一個方塊（比預覽框大時填滿），外面全黑，和播放時一樣。
+// 選單每一格都重新建立 items，所以離屏影像放在 menuScene（m.spotImg），不要每一格重新配置。
+func (m *menuScene) spotPreview(pt patterns.Pattern, cfg *Config) func(*ebiten.Image, int) {
+	return func(dst *ebiten.Image, frame int) {
+		b := dst.Bounds()
+		w, h := min(cfg.SpotSize, b.Dx()), min(cfg.SpotSize, b.Dy())
+		if m.spotImg == nil || m.spotImg.Bounds().Dx() != w || m.spotImg.Bounds().Dy() != h {
+			if m.spotImg != nil {
+				m.spotImg.Deallocate()
+			}
+			m.spotImg = ebiten.NewImage(w, h)
+		}
+		img := m.spotImg
+		img.Clear()
+		pt.Draw(img, patterns.State{Frame: frame, Time: float64(frame) / 60})
+		op := &ebiten.DrawImageOptions{}
+		op.GeoM.Translate(float64((b.Dx()-w)/2), float64((b.Dy()-h)/2))
+		dst.DrawImage(img, op)
+	}
 }

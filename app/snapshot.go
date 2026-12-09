@@ -83,8 +83,20 @@ func (g *snapshotGame) Update() error {
 	multiCfg.Monitors = []int{0, 2}
 	multiCfg.Shuffle = true
 	multiMenu := newMenuScene(a)
-	multiMenu.focus = 17 // 播放時間：示範直接輸入
+	multiMenu.focus = 18 // 播放時間：示範直接輸入（前面是語言、模式、螢幕、順序、每段長度、11 個圖樣、全選、全不選）
 	multiMenu.editKey, multiMenu.editing = "timer", "2:30"
+
+	// 局部修復：兩個標記；選單的焦點放在「方塊大小」，播放畫面顯示兩個方塊與資訊列。
+	spotCfg := a.cfg
+	spotCfg.Mode = ModeSpot
+	spotCfg.SpotSize = 96
+	spotCfg.MonitorMarks = map[string][]Mark{a.playKey(): {{X: 300, Y: 360}, {X: 720, Y: 560}}}
+	spotMenu := newMenuScene(a)
+	spotMenu.focus = 3 + len(spotCfg.Segments) // 圖樣之後的「方塊大小」
+	spot := newSpotScene(a, "color-flash", spotCfg.SpotSize, spotCfg.SpotTimer())
+	spot.spots = spotCfg.MonitorMarks[a.playKey()]
+	spot.info = newInfoBar(InfoAlways)
+	spot.frame = 1
 
 	shots := []struct {
 		name  string
@@ -97,6 +109,8 @@ func (g *snapshotGame) Update() error {
 		{"menu-multi", multiMenu, multiCfg, multiMons},
 		{"menu-check", checkMenu, checkCfg, nil},
 		{"menu-screensaver", newMenuScene(a), saverCfg, nil},
+		{"menu-spot", spotMenu, spotCfg, nil},
+		{"spot-hud", spot, spotCfg, nil},
 		{"play-hud", play, a.cfg, nil},
 		{"check-hud", check, checkCfg, nil},
 		{"check-hud-gray", grayCheck, checkCfg, nil},

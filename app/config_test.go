@@ -303,3 +303,59 @@ func TestBreath(t *testing.T) {
 		t.Errorf("dimmed(f=0) = %v，預期背景色", got)
 	}
 }
+
+func TestLoadConfigSpot(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "c.json")
+	load := func(js string) Config {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(js), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		c, err := LoadConfig(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+
+	// 舊版設定檔沒有局部修復的欄位：用預設值。
+	c := load(`{"mode":"burnin"}`)
+	if c.SpotPattern != DefaultSpotPattern || c.SpotSize != DefaultSpotSize || c.SpotTimerSeconds != DefaultSpotTimerSeconds {
+		t.Errorf("預設值錯誤: %q %d %d", c.SpotPattern, c.SpotSize, c.SpotTimerSeconds)
+	}
+
+	// 模式保留；不存在的圖樣改回預設；方塊大小限制在範圍內；播放時間超過上限改回預設。
+	c = load(`{"mode":"spot","spotPattern":"nope","spotSize":5000,"spotTimerSeconds":999999}`)
+	if c.Mode != ModeSpot || c.SpotPattern != DefaultSpotPattern || c.SpotSize != 512 || c.SpotTimerSeconds != DefaultSpotTimerSeconds {
+		t.Errorf("normalize 錯誤: %q %q %d %d", c.Mode, c.SpotPattern, c.SpotSize, c.SpotTimerSeconds)
+	}
+	c = load(`{"mode":"spot","spotPattern":"color-flash","spotSize":100,"spotTimerSeconds":90}`)
+	if c.SpotPattern != "color-flash" || c.SpotSize != 100 || c.SpotTimer().Seconds() != 90 {
+		t.Errorf("有效值被改掉: %q %d %d", c.SpotPattern, c.SpotSize, c.SpotTimerSeconds)
+	}
+}
+
+func TestSpotHit(t *testing.T) {
+	s := &spotScene{size: 10}
+	ps := []Mark{{X: 50, Y: 50}, {X: 54, Y: 50}}
+	cases := []struct{ x, y, want int }{
+		{45, 45, 0},  // 只在第一個方塊（左上角，含）
+		{57, 50, 1},  // 兩個重疊時取後面（上面）的
+		{58, 54, 1},  // 第二個方塊的右下角（含）
+		{59, 54, -1}, // 超出右邊
+		{44, 50, -1},
+	}
+	for _, c := range cases {
+		if got := s.hit(c.x, c.y, ps); got != c.want {
+			t.Errorf("hit(%d, %d) = %d，預期 %d", c.x, c.y, got, c.want)
+		}
+	}
+	if got := s.positions(1920, 1080); len(got) != 1 || got[0] != (Mark{X: 960, Y: 540}) {
+		t.Errorf("沒有標記時應在畫面中央: %v", got)
+	}
+	s.edited = true
+	if got := s.positions(1920, 1080); len(got) != 0 {
+		t.Errorf("全部移除後不應有方塊: %v", got)
+	}
+}

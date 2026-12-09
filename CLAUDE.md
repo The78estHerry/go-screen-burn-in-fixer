@@ -26,9 +26,10 @@ main.go                    參數解析、啟動 Ebitengine
 console_windows.go         -H windowsgui 建置時接上主控台輸出（-list 等）、錯誤訊息視窗
 app/app.go                 App（ebiten.Game）與場景切換：視窗 / 全螢幕、防睡眠
 app/scenes.go              警告、Burn-In 播放、倒數、螢幕保護、訊息等場景
+app/spot.go                局部修復進行中（黑底小方塊、拖曳／新增／移除，改寫標記）
 app/check.go               檢查進行中（依序顯示各階、手動 / 自動、標記、十字游標）
 app/infobar.go             資訊列顯示邏輯（不顯示 / N 秒 / 一直顯示、按住 S、H），Burn-In 與檢查共用
-app/menu.go                設定選單（三種模式；版面以 1000×720 邏輯座標描述）
+app/menu.go                設定選單（四種模式；版面以 1000×720 邏輯座標描述）
 app/menu_widgets.go        選單小元件（selector、radio、checkbox、button）
 app/config.go              設定檔：exe 旁邊的 go-screen-burn-in-fixer.json
 app/multi.go               多螢幕：主程式啟動子程式、以標準輸入／輸出傳送指令（見第 12 節）
@@ -95,6 +96,7 @@ type Pattern interface {
 | `hstripes` / `hstripes-fine` | 隨機顏色的橫條紋，每格重新排列（寬 4 / 1 像素） |
 | `cross` / `cross-fine` | 直條紋 XOR 橫條紋，形成十字格紋（寬 4 / 1 像素） |
 | `solid-cycle` | 全螢幕紅 → 綠 → 藍 → 白 → 黑輪播 |
+| `color-flash` | 每格依序切換紅 → 綠 → 藍 → 白 → 黑（類似 JScreenFix 的快速變色；60Hz 時每種顏色 1/60 秒） |
 | `moving-bar` | 黑底白色色條，先水平掃過、再垂直掃過，交替進行 |
 
 - 條紋顏色從 8 種「子像素全開 / 全關」組合中隨機選（黑、紅、綠、藍、青、洋紅、黃、白），讓每個 R / G / B 子像素都在全亮與全暗之間切換。
@@ -142,7 +144,7 @@ type Pattern interface {
 ## 6. 設定選單與參數
 
 - 「播放時間」：以秒儲存（`timerSeconds`；舊設定檔的 `timerMinutes` 讀取時轉換）。◀▶ 切換常用值（10 秒、30 秒、1 分鐘、5 分鐘–24 小時），焦點在這一列時可直接輸入（`90` 沒有單位是分鐘、`10s`、`3m`、`3h`、`2:30`（時:分）、`2h30m`、`1m30s`，最長 72 小時，`MaxTimerSeconds`）。可直接輸入的列用 `item.edit`（`numEdit`）描述，灰階分階的階數也是。
-- 點兩下 exe：警告畫面（「內含快速閃爍畫面，光敏性癲癇患者請勿觀看」，按任意鍵繼續）→ 設定選單（一般視窗）：模式（Burn-In 修復 / 檢查畫面 / 只播螢幕保護）、螢幕（可多選）、圖樣（可多選）、依序 / 洗牌與每段秒數、播放時間、時間到後的動作、螢幕保護畫面、結束螢幕保護後（回到選單 / 關閉程式）。滑鼠指到或焦點所在的圖樣會在右側預覽框即時播放。設定在開始播放與結束程式時存到 exe 旁邊的 `go-screen-burn-in-fixer.json`。
+- 點兩下 exe：警告畫面（「內含快速閃爍畫面，光敏性癲癇患者請勿觀看」，按任意鍵繼續）→ 設定選單（一般視窗）：模式（Burn-In 修復 / 局部修復 / 檢查畫面 / 只播螢幕保護）、螢幕（可多選）、圖樣（可多選）、依序 / 洗牌與每段秒數、播放時間、時間到後的動作、螢幕保護畫面、結束螢幕保護後（回到選單 / 關閉程式）。滑鼠指到或焦點所在的圖樣會在右側預覽框即時播放。設定在開始播放與結束程式時存到 exe 旁邊的 `go-screen-burn-in-fixer.json`。
 - 選單按鍵：↑↓（Tab）選擇、←→ 調整、空白鍵勾選 / 按下按鈕、Enter 開始播放、Esc 結束。
 - 帶參數時跳過警告與選單直接播放（給排程使用；參數不會寫回設定檔）：
 
@@ -155,6 +157,7 @@ type Pattern interface {
 | `-monitor 1,2` | 使用的螢幕（從 1 開始；多個用逗號分隔，`all` 代表全部） |
 | `-shuffle` / `-shuffle-slice N` | 洗牌播放；每段 N 秒，0 代表隨機 15–60 秒 |
 | `-seed N` | 洗牌的亂數種子（預設每次隨機） |
+| `-spot <圖樣>`、`-spot-size N` | 直接開始局部修復（見第 14 節）；播放時間用 `-timer`，省略時用選單設定 |
 | `-child <模式>`、`-info-bar` | 內部使用：多螢幕的子程式 |
 | `-list` / `-list-monitors` | 列出圖樣 / 螢幕（目前解析度與 EDID 原生解析度） |
 | `-windowed` | 視窗模式（開發測試用） |
@@ -222,12 +225,23 @@ go build -trimpath -ldflags "-s -w -H windowsgui" -o dist/go-screen-burn-in-fixe
 - 只翻譯使用者看得到的：選單、場景、資訊列、錯誤訊息、`-list` 輸出、參數說明。`log` 與 `panic` 給開發者看，維持中文。
 - 格式字串兩種語言的參數順序要一致。
 - 版面：英文比中文寬。位置盡量依 `ui.Measure` 計算（例如圖樣列的「依序／洗牌／每段」），中文維持原本的位置；清單說明用 `fitText` 依寬度截斷；資訊列太長時自動換行。新增文字後兩種語言都要用 `-snapshot` 看過。
-- 英文用語：Burn-in repair、Test screens、Screensaver only、Play time、When done、Info bar、Gray field、Gray steps、Marks、Manual、Slice。README.en.md 與日文版引用介面文字時用這些英文原文。
+- 英文用語：Burn-in repair、Spot repair、Test screens、Screensaver only、Play time、When done、Info bar、Gray field、Gray steps、Marks、Manual、Slice。README.en.md 與日文版引用介面文字時用這些英文原文。
 - 測試：`internal/i18n` 的單元測試；`checks` 檢查英文介面不混入中文；`app` 的 `TestConfigLang`（沒有 `lang` 時是英文）。
+
+## 14. 局部修復（2026-12-09）
+
+- 使用者看了 JScreenFix（網頁上可拖曳的小方塊閃爍）後要求加入。選單「模式」第二個是「局部修復」（英文 Spot repair）。
+- 黑底上只在小方塊裡播放一個 Burn-In 圖樣（選單單選，預設 `rgb-noise`），方塊外全黑（使用者選擇）。同時新增圖樣 `color-flash`（JScreenFix 式變色），Burn-In 也能用。
+- 方塊放在這個螢幕的標記位置（`MonitorMarks`），每個標記一個；沒有標記時放在畫面中央。**播放時拖曳、點空白處新增、右鍵移除都直接改寫標記並存檔**（標記＝有問題的位置）；全部移除後不畫方塊（中央的預設方塊也不出現），資訊列提示點一下新增。
+- 設定：`spotPattern`、`spotSize`（16–512，選項 `spotSizeChoices`，預設 128）、`spotTimerSeconds`（預設 20 分鐘，與 Burn-In 的播放時間分開）；時間到後的動作、螢幕保護與 Burn-In 共用。選單下方三列由 `bottomItems` 共用。
+- 按鍵：Esc、空白鍵暫停、← → 切換圖樣、滾輪或 + / - 改大小、H、按住 S。游標移動或拖曳時顯示，停 3 秒後隱藏（`-windowed` 一直顯示）。
+- 多螢幕：子程式 `-child spot -spot <圖樣> -spot-size N -timer`；主程式送 `spot <圖樣> <暫停> <大小> <已播放 ns>`，子程式送按鍵與 `size N`；標記各螢幕分開，照舊用 `marks` 指令送給主程式存檔。
+- 方塊用離屏影像（`size × size`）畫圖樣再貼上，shader 的 `pixelPos` 在小影像上也正確。選單預覽以實際像素大小畫在預覽框中央（影像存在 `menuScene.spotImg`，不要每格重新配置）。
+- 圖樣變成 11 個，清單列高改成 28（`rowHeight`），最後一列才不會壓到分隔線。
 
 ## 11. 檢查模式（已實作）
 
-- 選單「模式」三選一：Burn-In 修復／檢查畫面／只播螢幕保護。檢查畫面的選單版面與操作和 Burn-In 一致，「圖樣」換成「檢查項目」。
+- 選單「模式」：Burn-In 修復／局部修復（第 14 節）／檢查畫面／只播螢幕保護。檢查畫面的選單版面與操作和 Burn-In 一致，「圖樣」換成「檢查項目」。
 - 檢查項目（`checks/`，介面 `checks.Check`，可擴充）：`gray-field`（見下方「灰階全畫面」）、`gray-steps`（階數 2–256 可自訂，預設 32；◀▶ 切換 8/16/32/64/128/256，選到該列時可直接輸入數字）、`color-field`、`retention-test`、`black`、`white`、`near-black`、`gradient`。有多「階」的項目，秒數指每一階。
 - 每個項目的秒數選項：手動、5、10、15、20、30、45、60、120 秒（手動在最左邊）。上方「全部設為」(•) 自動 10 秒 ( ) 手動：選了就套用到全部項目；項目各自不同時兩者都不選取（代表自訂）。預設全部自動 10 秒。
 - 檢查進行中：Enter／空白鍵 下一階（手動必須按；自動可提早跳過）、← 上一階、Esc 取消回到檢查選單、H 顯示／隱藏資訊列。全部完成後回到檢查選單。注意：Burn-In 播放時空白鍵是暫停，檢查時是下一個（使用者指定）。
@@ -283,3 +297,5 @@ go build -trimpath -ldflags "-s -w -H windowsgui" -o dist/go-screen-burn-in-fixe
 - [x] 英文介面（0.4.0）：預設英文，選單右上角切換英文／中文（第 13 節）
 - [x] EDID 原生解析度：也讀 CTA-861 與 DisplayID（Type I / VII）擴充區塊，取像素最多的詳細時序（超寬螢幕常把原生模式放在擴充區塊）
 - [x] 使用者手動測試（Windows）：全螢幕、選單操作、螢幕保護、檢查模式、多螢幕、真的關機 / 睡眠
+- [x] 局部修復模式與 `color-flash` 圖樣（第 14 節，2026-12-09）
+- [ ] 局部修復的實機確認（Windows）

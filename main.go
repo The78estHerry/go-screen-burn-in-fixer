@@ -27,7 +27,7 @@ import (
 
 // 這些參數代表「直接播放」：有任何一個時跳過警告畫面與設定選單。
 var playFlags = map[string]bool{"program": true, "timer": true, "after": true, "screensaver": true, "monitor": true,
-	"check": true, "shuffle": true, "shuffle-slice": true, "child": true}
+	"check": true, "shuffle": true, "shuffle-slice": true, "child": true, "spot": true}
 
 // initLang 在定義參數之前決定介面語言（參數說明也要翻譯）：
 // 命令列的 -lang 優先，其次是設定檔，都沒有時用預設（英文）。
@@ -73,7 +73,9 @@ func main() {
 	shuffleFlag := flag.Bool("shuffle", false, i18n.T("Burn-In 圖樣洗牌播放：每個圖樣切成小段打散，總時間不變", "shuffle burn-in patterns: cut each pattern into slices and interleave them; total time unchanged"))
 	sliceFlag := flag.Int("shuffle-slice", -1, i18n.T("洗牌時每段的秒數；0 代表隨機 15–60 秒（預設用選單設定）", "seconds per slice when shuffling; 0 means random 15–60 s (default: menu setting)"))
 	seedFlag := flag.Uint64("seed", 0, i18n.T("洗牌的亂數種子（預設每次隨機）", "random seed for shuffling (default: random each time)"))
-	childFlag := flag.String("child", "", i18n.T("內部使用：多螢幕播放的子程式（burnin、check、screensaver）", "internal: child process for multi-monitor playback (burnin, check, screensaver)"))
+	spotFlag := flag.String("spot", "", i18n.T("直接開始局部修復：在標記位置（沒有標記時在畫面中央）的小方塊裡播放指定圖樣，例如 rgb-noise", "start spot repair right away: play the given pattern (e.g. rgb-noise) in small squares at the marks (or the screen center if there are none)"))
+	spotSizeFlag := flag.Int("spot-size", 0, i18n.T("局部修復的方塊邊長（像素，16–512；預設用選單設定）", "spot repair square size (pixels, 16–512; default: menu setting)"))
+	childFlag := flag.String("child", "", i18n.T("內部使用：多螢幕播放的子程式（burnin、check、screensaver、spot）", "internal: child process for multi-monitor playback (burnin, check, screensaver, spot)"))
 	infoBarFlag := flag.Int("info-bar", -2, i18n.T("內部使用：資訊列設定", "internal: info bar setting"))
 	flag.CommandLine.SetOutput(os.Stderr)
 	flag.Usage = func() {
@@ -185,12 +187,25 @@ func main() {
 			cfg.GrayFieldN = *grayFieldStepsFlag
 		}
 		cfg.GrayMin, cfg.GrayMax, cfg.GrayFieldN = checks.ClampGrayField(cfg.GrayMin, cfg.GrayMax, cfg.GrayFieldN)
+		if *spotFlag != "" {
+			if _, ok := patterns.Get(*spotFlag); !ok {
+				fatal(fmt.Sprintf(i18n.T("沒有名為 %q 的圖樣", "no pattern named %q"), *spotFlag))
+			}
+			cfg.SpotPattern = *spotFlag
+			cfg.Mode = app.ModeSpot
+		}
+		if *spotSizeFlag != 0 {
+			cfg.SpotSize = app.ClampSpotSize(*spotSizeFlag)
+		}
 		switch *childFlag {
 		case "":
-		case string(app.ModeBurnIn), string(app.ModeCheck), string(app.ModeScreensaver):
+		case string(app.ModeBurnIn), string(app.ModeCheck), string(app.ModeScreensaver), string(app.ModeSpot):
 			cfg.Mode = app.Mode(*childFlag)
 		default:
 			fatal(fmt.Sprintf(i18n.T("-child 的值無效：%q", "invalid -child value: %q"), *childFlag))
+		}
+		if cfg.Mode == app.ModeSpot && *timerFlag <= 0 {
+			opts.Timer = cfg.SpotTimer()
 		}
 	}
 	opts.Config = cfg

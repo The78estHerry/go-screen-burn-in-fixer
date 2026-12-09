@@ -1,6 +1,6 @@
 // Package app 是程式的主體：以場景（scene）組成的狀態機。
 //
-//	警告畫面 → 設定選單 → 播放 Burn-In → 後續動作（關閉 / 倒數後關機或睡眠 / 螢幕保護）
+//	警告畫面 → 設定選單 → 播放 Burn-In 或局部修復 → 後續動作（關閉 / 倒數後關機或睡眠 / 螢幕保護）
 package app
 
 import (
@@ -107,6 +107,8 @@ func New(opts Options) *App {
 		a.goCheck(a.cfg.CheckSequence())
 	case opts.SkipMenu && a.cfg.Mode == ModeScreensaver:
 		a.goSaver()
+	case opts.SkipMenu && a.cfg.Mode == ModeSpot:
+		a.goSpot(opts.Timer)
 	case opts.SkipMenu:
 		a.goPlay(opts.Program, opts.Timer)
 	default:
@@ -259,6 +261,24 @@ func (a *App) goCheck(seq []CheckStep) {
 	a.setPlayMode()
 	a.scene = newCheckScene(seq, a.cfg.InfoBar)
 	a.startChildren(ModeCheck, nil, 0)
+}
+
+// goSpot 開始局部修復：黑底上只在標記位置的小方塊裡播放圖樣。
+func (a *App) goSpot(timer time.Duration) {
+	log.Printf("開始局部修復：%s，方塊 %d px，播放時間 %v", a.cfg.SpotPattern, a.cfg.SpotSize, timer)
+	a.setPlayMode()
+	a.scene = newSpotScene(a, a.cfg.SpotPattern, a.cfg.SpotSize, timer)
+	a.startChildren(ModeSpot, nil, timer)
+}
+
+// saveConfig 儲存設定（例如局部修復改過的標記）；帶參數執行（含多螢幕的子程式）時不寫回設定檔。
+func (a *App) saveConfig() {
+	if a.opts.SkipMenu {
+		return
+	}
+	if err := a.cfg.Save(a.opts.ConfigPath); err != nil {
+		log.Printf("無法儲存設定: %v", err)
+	}
 }
 
 // goSaver 切換成螢幕保護畫面；多螢幕播放中時，其他螢幕也一起切換。
