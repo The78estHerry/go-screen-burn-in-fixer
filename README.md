@@ -125,7 +125,9 @@ cd go-screen-burn-in-fixer-<版本>-linux-amd64
 
 ### 介面語言
 
-介面有**英文**和**繁體中文**，預設是英文。一開始的警告畫面與設定選單的右上角都有「English | 中文」，點一下切換（警告畫面也可以按 ← →；選單用 ↑ 移到最上面再按 ←→），畫面上的文字立刻改變，選擇會存在設定檔。命令列可以用 `-lang en` 或 `-lang zh` 指定。
+介面有**英文**、**繁體中文**和**日文**，一開始跟著系統語言（中文一律用繁體中文，包括簡體中文；沒有支援的語言用英文）。一開始的警告畫面與設定選單的右上角都有「English | 中文 | 日本語」，點一下切換（警告畫面也可以按 ← →；選單用 ↑ 移到最上面再按 ←→），畫面上的文字立刻改變，選擇會存在設定檔。命令列可以用 `-lang en`、`-lang zh-TW` 或 `-lang ja` 指定。
+
+**語言包**：在設定檔所在的資料夾建立 `lang` 資料夾，放進 `<語言代碼>.json`（例如 `fr.json`），選單就會多一種語言。內容是 `{"代碼": "文字"}`，可以拿程式內建的 `internal/i18n/locales/en.json` 來翻譯；缺的字串用英文顯示。只接受純文字，HTML 之類的內容不會載入。內建字型只有中、日、英文的字，其他文字（例如韓文、西里爾字母）可能無法顯示。
 
 ### 多螢幕
 
@@ -260,7 +262,7 @@ go-screen-burn-in-fixer.exe -monitor all -shuffle -timer 1h -after sleep
 | `-monitor` | 使用的螢幕（從 1 開始）：`2`、`1,2` 或 `all`（全部） |
 | `-shuffle` | 洗牌播放 |
 | `-shuffle-slice` | 洗牌時每段的秒數；`0` 代表隨機 15–60 秒 |
-| `-lang` | 介面語言：`en`（英文，預設）或 `zh`（繁體中文） |
+| `-lang` | 介面語言：`en`（英文）、`zh-TW`（繁體中文）、`ja`（日文）或語言包的代碼（預設用選單設定，沒有設定時跟著系統語言） |
 | `-list` | 列出所有圖樣與螢幕保護畫面 |
 | `-list-monitors` | 列出螢幕（目前解析度與 EDID 原生解析度） |
 | `-windowed` | 以視窗模式執行 |
@@ -319,4 +321,4 @@ go run ./cmd/preview
 
 如果這個工具對你有幫助，歡迎透過 [PayPal](https://paypal.me/The78ester) 或 [Ko-fi](https://ko-fi.com/the78ester) 贊助支持開發。
 
-內嵌字型 Noto Sans TC（子集）採用 [SIL Open Font License 1.1](internal/ui/NotoSansTC-LICENSE.txt)。
+內嵌字型 Noto Sans TC、Noto Sans JP（子集）採用 SIL Open Font License 1.1（[TC](internal/ui/NotoSansTC-LICENSE.txt)、[JP](internal/ui/NotoSansJP-LICENSE.txt)）。

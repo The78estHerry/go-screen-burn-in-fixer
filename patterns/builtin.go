@@ -32,37 +32,27 @@ const (
 	movingBarFrac      = 0.125
 )
 
+// 說明文字在語言包的 pattern.<名稱>（見 shaderPattern.Description）。
 func init() {
-	Register(newShaderPattern("gray-noise", i18n.Text{ZH: "每格重新產生的灰階雜訊（1 像素）", EN: "Gray noise regenerated every frame (1 px)"}, grayNoiseSrc, func() map[string]any {
+	Register(newShaderPattern("gray-noise", grayNoiseSrc, func() map[string]any {
 		return map[string]any{"Contrast": float32(grayNoiseContrast), "PixelSize": float32(grayNoisePixelSize)}
 	}))
-	Register(newShaderPattern("rgb-noise", i18n.Text{ZH: "紅、綠、藍子像素各自隨機全開或全關的雜訊", EN: "Each red, green and blue subpixel randomly fully on or off"}, rgbNoiseSrc, nil))
-	for i, s := range []struct {
-		name string
-		desc i18n.Text
-	}{
-		{"vstripes", i18n.Text{ZH: "隨機顏色的直條紋", EN: "Randomly colored vertical stripes"}},
-		{"hstripes", i18n.Text{ZH: "隨機顏色的橫條紋", EN: "Randomly colored horizontal stripes"}},
-		{"cross", i18n.Text{ZH: "直條紋與橫條紋交錯成的十字格紋", EN: "Vertical and horizontal stripes crossed into a grid"}},
-	} {
+	Register(newShaderPattern("rgb-noise", rgbNoiseSrc, nil))
+	for i, name := range []string{"vstripes", "hstripes", "cross"} {
 		mode := float32(i)
 		for _, v := range []struct {
 			suffix string
-			desc   i18n.Text
 			width  float32
-		}{
-			{"", i18n.Text{ZH: "（寬 4 像素）", EN: " (4 px wide)"}, stripeWidth},
-			{"-fine", i18n.Text{ZH: "（寬 1 像素）", EN: " (1 px wide)"}, fineStripeWidth},
-		} {
+		}{{"", stripeWidth}, {"-fine", fineStripeWidth}} {
 			width := v.width
-			Register(newShaderPattern(s.name+v.suffix, i18n.Join(s.desc, v.desc), stripesSrc, func() map[string]any {
+			Register(newShaderPattern(name+v.suffix, stripesSrc, func() map[string]any {
 				return map[string]any{"StripeWidth": width, "Mode": mode}
 			}))
 		}
 	}
 	Register(solidCycle{})
 	Register(solidFlash{})
-	Register(newShaderPattern("moving-bar", i18n.Text{ZH: "黑底白色色條，水平、垂直輪流掃過螢幕", EN: "White bar on black sweeping horizontally, then vertically"}, movingBarSrc, func() map[string]any {
+	Register(newShaderPattern("moving-bar", movingBarSrc, func() map[string]any {
 		return map[string]any{"Period": float32(movingBarPeriod), "BarFrac": float32(movingBarFrac)}
 	}))
 }
@@ -80,7 +70,7 @@ var solidColors = []color.RGBA{
 
 func (solidCycle) Name() string { return "solid-cycle" }
 func (solidCycle) Description() string {
-	return i18n.T("全螢幕紅 → 綠 → 藍 → 白 → 黑輪播", "Full screen red → green → blue → white → black")
+	return i18n.T("pattern.solid-cycle")
 }
 
 func (solidCycle) Draw(dst *ebiten.Image, st State) {
@@ -96,7 +86,7 @@ type solidFlash struct{}
 
 func (solidFlash) Name() string { return "solid-flash" }
 func (solidFlash) Description() string {
-	return i18n.T("每格依序切換紅、綠、藍、白、黑的快速變色", "Rapid flashing: red, green, blue, white, black every frame")
+	return i18n.T("pattern.solid-flash")
 }
 
 func (solidFlash) Draw(dst *ebiten.Image, st State) {

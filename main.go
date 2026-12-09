@@ -29,9 +29,12 @@ import (
 var playFlags = map[string]bool{"program": true, "timer": true, "after": true, "screensaver": true, "monitor": true,
 	"check": true, "shuffle": true, "shuffle-slice": true, "child": true, "spot": true}
 
-// initLang 在定義參數之前決定介面語言（參數說明也要翻譯）：
-// 命令列的 -lang 優先，其次是設定檔，都沒有時用預設（英文）。
+// initLang 在定義參數之前決定介面語言（參數說明也要翻譯）：先載入外掛語言包（設定檔旁邊的 lang/），
+// 命令列的 -lang 優先，其次是設定檔，都沒有時跟著系統語言。
 func initLang() {
+	for _, p := range i18n.LoadDir(app.LangDir()) {
+		log.Print(i18n.T("log.language_pack_skipped", "problem", p))
+	}
 	args := os.Args[1:]
 	for i, arg := range args {
 		name, val, hasVal := strings.Cut(strings.TrimLeft(arg, "-"), "=")
@@ -47,43 +50,51 @@ func initLang() {
 		}
 	}
 	cfg, _ := app.LoadConfig(app.ConfigPath())
-	l, _ := i18n.Parse(cfg.Lang)
-	i18n.Set(l)
+	i18n.Set(cfg.UILang())
 }
 
 func main() {
 	initLang()
-	langFlag := flag.String("lang", "", i18n.T("介面語言：en（英文）或 zh（繁體中文）；預設用選單設定", "interface language: en (English) or zh (Traditional Chinese); default: menu setting"))
-	progFlag := flag.String("program", "", i18n.T(`節目表，例如 "gray-noise:600,vstripes:300"（秒數）`, `program list, e.g. "gray-noise:600,vstripes:300" (seconds)`))
-	timerFlag := flag.Duration("timer", 0, i18n.T("播放時間，例如 30m、1h（預設：-program 的一輪長度，或選單設定）", "play time, e.g. 30m, 1h (default: one round of -program, or the menu setting)"))
-	afterFlag := flag.String("after", "", i18n.T("時間到之後的動作：quit、shutdown、sleep、screensaver", "action when time is up: quit, shutdown, sleep, screensaver"))
-	saverFlag := flag.String("screensaver", "", i18n.T("螢幕保護畫面名稱", "screensaver name"))
-	monitorFlag := flag.String("monitor", "1", i18n.T(`使用的螢幕（從 1 開始），多個螢幕用逗號分隔，例如 "1,2"；all 代表全部`, `monitors to use (from 1), comma-separated, e.g. "1,2"; all for every monitor`))
-	listFlag := flag.Bool("list", false, i18n.T("列出所有圖樣與螢幕保護畫面", "list all patterns, screensavers and test items"))
-	listMonitorsFlag := flag.Bool("list-monitors", false, i18n.T("列出螢幕", "list monitors"))
-	windowedFlag := flag.Bool("windowed", false, i18n.T("以視窗模式播放（開發測試用）", "play in a window (for development)"))
-	dryRunFlag := flag.Bool("dry-run", false, i18n.T("測試用：時間到時不真的關機或睡眠", "for testing: do not actually shut down or sleep"))
-	countdownFlag := flag.Duration("countdown", 60*time.Second, i18n.T("關機 / 睡眠前的倒數時間", "countdown before shutdown / sleep"))
-	snapshotFlag := flag.String("snapshot", "", i18n.T("開發用：把各個畫面存成 PNG 到指定資料夾後結束", "for development: save each screen as PNG to the folder and exit"))
-	checkFlag := flag.String("check", "", i18n.T(`直接開始檢查，例如 "gray-field:10,gray-steps:manual,white"（每階秒數或 manual；省略時用選單設定）`, `start testing right away, e.g. "gray-field:10,gray-steps:manual,white" (seconds per step or manual; default: menu setting)`))
-	grayLevelsFlag := flag.Int("gray-levels", 0, i18n.T("灰階分階的階數（2–256；預設用選單設定）", "number of gray steps (2–256; default: menu setting)"))
-	grayMinFlag := flag.Int("gray-min", -1, i18n.T("灰階全畫面的最暗值（0–255；預設用選單設定）", "darkest value of gray-field (0–255; default: menu setting)"))
-	grayMaxFlag := flag.Int("gray-max", -1, i18n.T("灰階全畫面的最亮值（0–255；預設用選單設定）", "brightest value of gray-field (0–255; default: menu setting)"))
-	grayFieldStepsFlag := flag.Int("gray-field-steps", 0, i18n.T("灰階全畫面的階數（4–15；預設用選單設定）", "number of gray-field steps (4–15; default: menu setting)"))
-	shuffleFlag := flag.Bool("shuffle", false, i18n.T("Burn-In 圖樣洗牌播放：每個圖樣切成小段打散，總時間不變", "shuffle burn-in patterns: cut each pattern into slices and interleave them; total time unchanged"))
-	sliceFlag := flag.Int("shuffle-slice", -1, i18n.T("洗牌時每段的秒數；0 代表隨機 15–60 秒（預設用選單設定）", "seconds per slice when shuffling; 0 means random 15–60 s (default: menu setting)"))
-	seedFlag := flag.Uint64("seed", 0, i18n.T("洗牌的亂數種子（預設每次隨機）", "random seed for shuffling (default: random each time)"))
-	spotFlag := flag.String("spot", "", i18n.T("直接開始局部修復：在標記位置（沒有標記時在畫面中央）的小方塊裡播放指定圖樣，例如 rgb-noise", "start spot repair right away: play the given pattern (e.g. rgb-noise) in small squares at the marks (or the screen center if there are none)"))
-	spotSizeFlag := flag.Int("spot-size", 0, i18n.T("局部修復的方塊邊長（像素，16–512；預設用選單設定）", "spot repair square size (pixels, 16–512; default: menu setting)"))
-	childFlag := flag.String("child", "", i18n.T("內部使用：多螢幕播放的子程式（burnin、check、screensaver、spot）", "internal: child process for multi-monitor playback (burnin, check, screensaver, spot)"))
-	infoBarFlag := flag.Int("info-bar", -2, i18n.T("內部使用：資訊列設定", "internal: info bar setting"))
+	langFlag := flag.String("lang", "", i18n.T("cli.interface_language_en_english_or_zh"))
+	progFlag := flag.String("program", "", i18n.T("cli.program_list_e_g_gray_noise"))
+	timerFlag := flag.Duration("timer", 0, i18n.T("cli.play_time_e_g_30m_1h"))
+	afterFlag := flag.String("after", "", i18n.T("cli.action_when_time_is_up_quit"))
+	saverFlag := flag.String("screensaver", "", i18n.T("cli.screensaver_name"))
+	monitorFlag := flag.String("monitor", "1", i18n.T("cli.monitors_to_use_from_1_comma"))
+	listFlag := flag.Bool("list", false, i18n.T("cli.list_all_patterns_screensavers_and_test"))
+	listMonitorsFlag := flag.Bool("list-monitors", false, i18n.T("cli.list_monitors"))
+	windowedFlag := flag.Bool("windowed", false, i18n.T("cli.play_in_a_window_for_development"))
+	dryRunFlag := flag.Bool("dry-run", false, i18n.T("cli.for_testing_do_not_actually_shut"))
+	countdownFlag := flag.Duration("countdown", 60*time.Second, i18n.T("cli.countdown_before_shutdown_sleep"))
+	snapshotFlag := flag.String("snapshot", "", i18n.T("cli.for_development_save_each_screen_as"))
+	checkFlag := flag.String("check", "", i18n.T("cli.start_testing_right_away_e_g"))
+	grayLevelsFlag := flag.Int("gray-levels", 0, i18n.T("cli.number_of_gray_steps_2_256"))
+	grayMinFlag := flag.Int("gray-min", -1, i18n.T("cli.darkest_value_of_gray_field_0"))
+	grayMaxFlag := flag.Int("gray-max", -1, i18n.T("cli.brightest_value_of_gray_field_0"))
+	grayFieldStepsFlag := flag.Int("gray-field-steps", 0, i18n.T("cli.number_of_gray_field_steps_4"))
+	shuffleFlag := flag.Bool("shuffle", false, i18n.T("cli.shuffle_burn_in_patterns_cut_each"))
+	sliceFlag := flag.Int("shuffle-slice", -1, i18n.T("cli.seconds_per_slice_when_shuffling_0"))
+	seedFlag := flag.Uint64("seed", 0, i18n.T("cli.random_seed_for_shuffling_default_random"))
+	spotFlag := flag.String("spot", "", i18n.T("cli.start_spot_repair_right_away_play"))
+	spotSizeFlag := flag.Int("spot-size", 0, i18n.T("cli.spot_repair_square_size_pixels_16"))
+	childFlag := flag.String("child", "", i18n.T("cli.internal_child_process_for_multi_monitor"))
+	infoBarFlag := flag.Int("info-bar", -2, i18n.T("cli.internal_info_bar_setting"))
 	flag.CommandLine.SetOutput(os.Stderr)
 	flag.Usage = func() {
 		attachConsole()
-		fmt.Fprintln(os.Stderr, i18n.T("用法：go-screen-burn-in-fixer [參數]", "Usage: go-screen-burn-in-fixer [options]"))
+		fmt.Fprintln(os.Stderr, i18n.T("cli.usage_go_screen_burn_in_fixer"))
 		flag.PrintDefaults()
 	}
 	flag.Parse()
+
+	langArg := ""
+	if *langFlag != "" {
+		l, ok := i18n.Parse(*langFlag)
+		if !ok {
+			fatal(i18n.T("cli.invalid_lang_value", "value", fmt.Sprintf("%q", *langFlag), "langs", strings.Join(i18n.Languages(), ", ")))
+		}
+		langArg = l
+	}
 
 	if *listFlag || *listMonitorsFlag {
 		attachConsole()
@@ -99,17 +110,12 @@ func main() {
 	cfgPath := app.ConfigPath()
 	cfg, err := app.LoadConfig(cfgPath)
 	if err != nil {
-		log.Printf("設定檔格式錯誤，使用預設設定: %v", err)
+		log.Print(i18n.T("log.invalid_settings_file_using_defaults", "err", err))
 	}
 	if *langFlag != "" {
-		l, ok := i18n.Parse(*langFlag)
-		if !ok {
-			fatal(fmt.Sprintf(i18n.T("-lang 的值無效：%q（可用 en 或 zh）", "invalid -lang value: %q (use en or zh)"), *langFlag))
-		}
-		cfg.Lang = string(l)
+		cfg.Lang = langArg
 	}
-	l, _ := i18n.Parse(cfg.Lang)
-	i18n.Set(l)
+	i18n.Set(cfg.UILang())
 	opts := app.Options{
 		ConfigPath: cfgPath,
 		Windowed:   *windowedFlag,
@@ -150,7 +156,7 @@ func main() {
 		}
 		if *saverFlag != "" {
 			if _, ok := screensaver.Get(*saverFlag); !ok {
-				fatal(fmt.Sprintf(i18n.T("沒有名為 %q 的螢幕保護畫面", "no screensaver named %q"), *saverFlag))
+				fatal(i18n.T("cli.no_screensaver_named", "name", fmt.Sprintf("%q", *saverFlag)))
 			}
 			cfg.Screensaver = *saverFlag
 		}
@@ -189,7 +195,7 @@ func main() {
 		cfg.GrayMin, cfg.GrayMax, cfg.GrayFieldN = checks.ClampGrayField(cfg.GrayMin, cfg.GrayMax, cfg.GrayFieldN)
 		if *spotFlag != "" {
 			if _, ok := patterns.Get(*spotFlag); !ok {
-				fatal(fmt.Sprintf(i18n.T("沒有名為 %q 的圖樣", "no pattern named %q"), *spotFlag))
+				fatal(i18n.T("cli.no_pattern_named", "name", fmt.Sprintf("%q", *spotFlag)))
 			}
 			cfg.SpotPattern = *spotFlag
 			cfg.Mode = app.ModeSpot
@@ -202,7 +208,7 @@ func main() {
 		case string(app.ModeBurnIn), string(app.ModeCheck), string(app.ModeScreensaver), string(app.ModeSpot):
 			cfg.Mode = app.Mode(*childFlag)
 		default:
-			fatal(fmt.Sprintf(i18n.T("-child 的值無效：%q", "invalid -child value: %q"), *childFlag))
+			fatal(i18n.T("cli.invalid_child_value", "value", fmt.Sprintf("%q", *childFlag)))
 		}
 		if cfg.Mode == app.ModeSpot && *timerFlag <= 0 {
 			opts.Timer = cfg.SpotTimer()
@@ -232,7 +238,7 @@ func main() {
 	actions.KeepAwake(false)
 	if !opts.SkipMenu {
 		if err := a.Config().Save(cfgPath); err != nil {
-			log.Printf("無法儲存設定: %v", err)
+			log.Print(i18n.T("log.cannot_save_settings", "err", err))
 		}
 	}
 }
@@ -250,7 +256,7 @@ func parseMonitors(s string) ([]int, error) {
 	for _, part := range strings.Split(s, ",") {
 		n, err := strconv.Atoi(strings.TrimSpace(part))
 		if err != nil || n < 1 {
-			return nil, fmt.Errorf(i18n.T("-monitor 的值無效：%q（例如 1、1,2 或 all）", "invalid -monitor value: %q (e.g. 1, 1,2 or all)"), s)
+			return nil, i18n.Errorf("cli.invalid_monitor_value_e_g_1", "value", fmt.Sprintf("%q", s))
 		}
 		ms = append(ms, n-1)
 	}
@@ -272,7 +278,7 @@ func applyCheckFlag(cfg *app.Config, s string) error {
 		name, secs, hasSecs := strings.Cut(part, ":")
 		it, ok := byName[name]
 		if !ok {
-			return fmt.Errorf(i18n.T("沒有名為 %q 的檢查項目", "no test item named %q"), name)
+			return i18n.Errorf("cli.no_test_item_named", "name", fmt.Sprintf("%q", name))
 		}
 		it.Enabled = true
 		switch {
@@ -282,44 +288,44 @@ func applyCheckFlag(cfg *app.Config, s string) error {
 		default:
 			n, err := strconv.Atoi(secs)
 			if err != nil || n <= 0 {
-				return fmt.Errorf(i18n.T("檢查項目 %s 的秒數無效：%q（可用正整數或 manual）", "invalid seconds for test item %s: %q (use a positive integer or manual)"), name, secs)
+				return i18n.Errorf("cli.invalid_seconds_for_test_item_use", "item", name, "value", fmt.Sprintf("%q", secs))
 			}
 			it.Seconds = n
 		}
 		items = append(items, it)
 	}
 	if len(items) == 0 {
-		return errors.New(i18n.T("-check 沒有指定任何檢查項目", "-check does not name any test item"))
+		return errors.New(i18n.T("cli.check_does_not_name_any_test"))
 	}
 	cfg.CheckItems = items
 	return nil
 }
 
 func printList() {
-	fmt.Println(i18n.T("Burn-In 圖樣：", "Burn-in patterns:"))
+	fmt.Println(i18n.T("cli.burn_in_patterns"))
 	for _, p := range patterns.All() {
 		fmt.Printf("  %-15s %s\n", p.Name(), p.Description())
 	}
-	fmt.Println(i18n.T("螢幕保護畫面：", "Screensavers:"))
+	fmt.Println(i18n.T("cli.screensavers"))
 	for _, s := range screensaver.All() {
 		fmt.Printf("  %-15s %s\n", s.Name(), s.Description())
 	}
-	fmt.Println(i18n.T("檢查項目：", "Test items:"))
+	fmt.Println(i18n.T("cli.test_items"))
 	for _, c := range checks.All() {
-		fmt.Printf(i18n.T("  %-15s %s（%d 階）\n", "  %-15s %s (%d steps)\n"), c.Name(), c.Description(), len(c.Steps()))
+		fmt.Printf("  %-15s %s\n", c.Name(), i18n.T("cli.test_item_steps", "desc", c.Description(), "n", len(c.Steps())))
 	}
 }
 
 func printMonitors() {
 	ds, err := display.Displays()
 	if err != nil {
-		fmt.Println(i18n.T("無法取得螢幕資訊:", "Cannot get monitor information:"), err)
+		fmt.Println(i18n.T("cli.cannot_get_monitor_information"), err)
 		return
 	}
 	for i, d := range ds {
-		fmt.Printf(i18n.T("%d：%s\n", "%d: %s\n"), i+1, d.Label())
+		fmt.Println(i18n.T("app.monitor_prefix", "n", i+1) + d.Label())
 		if d.EDID != nil {
-			fmt.Printf(i18n.T("   EDID：廠商 %s，原生 %s\n", "   EDID: manufacturer %s, native %s\n"), d.EDID.Manufacturer, d.EDID.Native)
+			fmt.Println("   " + i18n.T("cli.edid_manufacturer_native", "maker", d.EDID.Manufacturer, "native", d.EDID.Native))
 		}
 	}
 }
@@ -327,7 +333,7 @@ func printMonitors() {
 // fatal 顯示錯誤並結束。以 GUI 程式執行（沒有主控台）時改用訊息視窗顯示。
 func fatal(msg string) {
 	if attachConsole() {
-		fmt.Fprintln(os.Stderr, i18n.T("錯誤：", "Error:"), msg)
+		fmt.Fprintln(os.Stderr, i18n.T("cli.error"), msg)
 	} else {
 		messageBox("go-screen-burn-in-fixer", msg)
 	}

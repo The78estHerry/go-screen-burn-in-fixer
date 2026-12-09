@@ -6,6 +6,8 @@ import (
 	"log"
 	"os/exec"
 	"sync"
+
+	"github.com/The78estHerry/go-screen-burn-in-fixer/internal/i18n"
 )
 
 // macOS 與 Linux 用系統內建的指令防睡眠：KeepAwake(true) 時啟動一個常駐的子行程，
@@ -39,7 +41,7 @@ func KeepAwake(on bool) {
 		return
 	}
 	if err := cmd.Start(); err != nil {
-		log.Printf("無法防止螢幕關閉: %v", err)
+		log.Print(i18n.T("log.cannot_keep_the_screen_on", "err", err))
 		return
 	}
 	awakeCmd, awakeEnd = cmd, end

@@ -33,10 +33,10 @@ app/menu.go                設定選單（四種模式；版面以 1000×720 邏
 app/menu_widgets.go        選單小元件（selector、radio、checkbox、button）
 app/config.go              設定檔：exe 旁邊的 go-screen-burn-in-fixer.json
 app/multi.go               多螢幕：主程式啟動子程式、以標準輸入／輸出傳送指令（見第 12 節）
-app/snapshot.go            開發用：-snapshot 把各畫面存成 PNG（不操作桌面；英文、中文各一份）
+app/snapshot.go            開發用：-snapshot 把各畫面存成 PNG（不操作桌面；每種內建語言一份）
 internal/gfx/              Kage shader 共用函式（common.kage）、延遲編譯、繪製
-internal/i18n/             介面語言（英文／繁體中文）：T("中文", "English")、Text（見第 13 節）
-internal/ui/               字型（Noto Sans TC 子集）、顏色、繪圖輔助
+internal/i18n/             介面語言：包裝 go-desktop-kit 的 desktop/i18n；語言包 locales/*.json（見第 13 節）
+internal/ui/               字型（Noto Sans TC、JP 子集）、顏色、繪圖輔助
 patterns/registry.go       Burn-In 圖樣介面 + Register()
 patterns/builtin.go        內建圖樣註冊與預設參數；shader 在 patterns/*.kage
 screensaver/registry.go    螢幕保護畫面介面 + Register()
@@ -57,12 +57,13 @@ tools/fontsubset/subset.py 開發用：產生字型子集（需要 fonttools）
 previews/                  預覽影片 + README.md（納入版本控制）
 ```
 
-相依套件：`github.com/hajimehoshi/ebiten/v2`、`golang.org/x/sys`、`golang.org/x/image`（字型）。不要再加其他相依套件，除非先和使用者確認。
+相依套件：`github.com/hajimehoshi/ebiten/v2`、`golang.org/x/sys`、`golang.org/x/image`（字型）、`github.com/The78estHerry/go-desktop-kit`（`desktop/i18n`，2026-12-09 使用者同意）。不要再加其他相依套件，除非先和使用者確認。
 
 ### 字型
 
-- 內建字型 `internal/ui/NotoSansTC-Subset.otf`：Noto Sans TC 子集（SIL OFL 1.1，授權檔 `internal/ui/NotoSansTC-LICENSE.txt` 必須一起保留）。不可改用微軟正黑體等系統字型（授權不允許再發布）。
-- 收錄 Big5 常用字 + 專案 `.go` 檔中出現的所有非 ASCII 字元。`go test ./internal/ui` 會檢查畫面用到的字串（`cmd/` 除外）是否都有字形；缺字時執行 `python -P tools/fontsubset/subset.py <NotoSansTC-Regular.otf> internal/ui/NotoSansTC-Subset.otf`。
+- 內建字型 `internal/ui/NotoSansTC-Subset.otf`、`NotoSansJP-Subset.otf`：Noto Sans TC／JP 子集（SIL OFL 1.1，授權檔 `internal/ui/NotoSansTC-LICENSE.txt`、`NotoSansJP-LICENSE.txt` 必須一起保留）。不可改用微軟正黑體等系統字型（授權不允許再發布）。
+- TC 收錄 Big5 常用字 + 專案 `.go` 檔與 en／zh-TW 語言包裡的所有非 ASCII 字元；JP 收錄假名 + ja 語言包裡的字。介面是日文時 `ui.Face` 用 MultiFace（JP 優先，漢字用日文字形，缺的再用 TC）。
+- `go test ./internal/ui` 會檢查畫面用到的字串（`cmd/` 除外）與內建語言包是否都有字形；缺字時執行 `python -P tools/fontsubset/subset.py tc <NotoSansTC-Regular.otf> internal/ui/NotoSansTC-Subset.otf`（日文用 `jp <NotoSansJP-Regular.otf> internal/ui/NotoSansJP-Subset.otf`；來源字型在 noto-cjk 的 `Sans/SubsetOTF/`）。
 
 ---
 
@@ -163,8 +164,8 @@ type Pattern interface {
 | `-windowed` | 視窗模式（開發測試用） |
 | `-dry-run` | 不真的關機 / 睡眠 |
 | `-countdown 60s` | 關機 / 睡眠前的倒數時間 |
-| `-lang en\|zh` | 介面語言（預設用選單設定；設定檔沒有時英文） |
-| `-snapshot <資料夾>` | 開發用：把各畫面存成 PNG 後結束（`<資料夾>/en/`、`<資料夾>/zh/`） |
+| `-lang en\|zh-TW\|ja` | 介面語言，也可以是外掛語言包的代碼（預設用選單設定；設定檔沒有時跟著系統語言） |
+| `-snapshot <資料夾>` | 開發用：把各畫面存成 PNG 後結束（每種內建語言一個資料夾：`en/`、`zh-TW/`、`ja/`） |
 
 - 播放按鍵：Esc 回到設定選單（帶參數執行時直接結束）、空白鍵暫停、← / → 切換圖樣、H 顯示 / 隱藏資訊列（圖樣、剩餘時間、FPS；移動滑鼠也會顯示 3 秒）。播放時隱藏滑鼠游標。
 - `ebiten.SetTPS(ebiten.SyncWithFPS)`：每次畫面更新換一格雜訊，配合螢幕更新率（120Hz 螢幕就是每秒 120 格）。
@@ -210,7 +211,7 @@ go build -trimpath -ldflags "-s -w -H windowsgui" -o dist/go-screen-burn-in-fixe
 
 1. `go vet ./...`、`go test ./...`（EDID 解析、節目表、字型缺字檢查、實際查詢顯示器）。
 2. `-list`、`-list-monitors` 輸出正確。以 windowsgui 建置的 exe 在 PowerShell 中不會等它結束，測試時用 `Start-Process -Wait -RedirectStandardOutput <檔案>`。
-3. 版面：`go run . -snapshot <資料夾>` 產生 PNG 檢查，**英文和中文兩份都要看**（英文通常比較寬）。**不要用 SendKeys 之類的方式操作桌面**（按鍵可能送到使用者其他視窗）。
+3. 版面：`go run . -snapshot <資料夾>` 產生 PNG 檢查，**英文、中文、日文都要看**（英文通常最寬）。**不要用 SendKeys 之類的方式操作桌面**（按鍵可能送到使用者其他視窗）。
 4. 流程：`-windowed -program moving-bar:3 -timer 4s -after quit`（應自行結束）、`-after shutdown -dry-run -countdown 3s`（記錄應顯示「略過關機」）。自動測試優先用 `moving-bar`，避免在使用者面前突然出現快速閃爍的畫面。
 5. 多螢幕的流程可以在單一螢幕上測：`-windowed -monitor 1,1 ...` 會在同一個螢幕開兩個視窗（子程式也是視窗模式）。確認子程式跟著主程式結束（`Get-Process` 沒有殘留）、主程式被強制結束時子程式也會結束。
 6. 全螢幕、實際多螢幕、實際按鍵操作、真的關機 / 睡眠：請使用者手動測試，或先取得同意。
@@ -218,15 +219,21 @@ go build -trimpath -ldflags "-s -w -H windowsgui" -o dist/go-screen-burn-in-fixe
 
 ---
 
-## 13. 介面語言（0.4.0）
+## 13. 介面語言（0.4.0；0.5.0 改成語言包）
 
-- 介面有英文與繁體中文，**預設英文**（使用者指定）。警告畫面與選單右上角都有「English | 中文」切換（`app/menu.go` 的 `langSwitch`；警告畫面也可按 ← →，底下固定用兩種語言寫「← →  Language / 語言」，看不懂預設語言的人也能先切換再讀警告，使用者指定），存在設定檔 `lang`（`en`／`zh`）。命令列 `-lang` 優先；多螢幕的子程式由主程式傳 `-lang`。
-- **畫面上的文字一律寫成 `i18n.T("中文", "English")`**，在繪製當下才選擇，所以切換後立刻生效。`init()` 時就建立的資料（圖樣、檢查項目、螢幕保護的說明）用 `i18n.Text{ZH, EN}`，在 `Description()` 等方法裡呼叫 `.String()`；套件層級的錯誤值用 `i18n.Error`。不要在啟動時把文字算好存起來（例如螢幕說明改成 `monitor.label()` 方法）。
-- 只翻譯使用者看得到的：選單、場景、資訊列、錯誤訊息、`-list` 輸出、參數說明。`log` 與 `panic` 給開發者看，維持中文。
-- 格式字串兩種語言的參數順序要一致。
-- 版面：英文比中文寬。位置盡量依 `ui.Measure` 計算（例如圖樣列的「依序／洗牌／每段」），中文維持原本的位置；清單說明用 `fitText` 依寬度截斷；資訊列太長時自動換行。新增文字後兩種語言都要用 `-snapshot` 看過。
-- 英文用語：Burn-in repair、Spot repair、Test screens、Screensaver only、Play time、When done、Info bar、Gray field、Gray steps、Marks、Manual、Slice。README.en.md 與日文版引用介面文字時用這些英文原文。
-- 測試：`internal/i18n` 的單元測試；`checks` 檢查英文介面不混入中文；`app` 的 `TestConfigLang`（沒有 `lang` 時是英文）。
+- 介面有英文、繁體中文、日文（全域慣例：預設三種、用語言包擴充）。**預設跟著系統語言**（2026-12-09 使用者決定，取代 0.4.0 的「預設英文」）：中文（含簡中）用繁中，其他對不上的用英文。設定檔 `lang` 空字串＝跟著系統；舊設定檔的 `zh` 讀取時轉成 `zh-TW`。
+- 警告畫面與選單右上角的語言切換列出 `i18n.Languages()`（內建三種在前，外掛的依代碼排序），名稱來自各語言包的 `lang.name`；警告畫面底下固定寫「← →  Language / 語言 / 言語」（各語言包的 `lang.word`，看不懂目前語言的人也能先切換，使用者指定）。命令列 `-lang` 優先；多螢幕的子程式由主程式傳 `-lang`。
+- 實作：`internal/i18n` 包裝 go-desktop-kit 的 `desktop/i18n`（2026-12-09 使用者選擇改用 kit，不自己寫）。
+  - 語言包 `internal/i18n/locales/<語言>.json` 內嵌在 exe（`en`、`zh-TW`、`ja`），格式 `{"代碼": "文字"}`，只收純文字，參數寫成 `{名稱}`。
+  - 外掛語言包：設定檔旁邊的 `lang/<語言>.json`（`app.LangDir()`），可新增語言或覆蓋內建文字；被拒絕的內容寫進記錄。
+  - 缺的字串依序用英文、繁中（基準語言）補上。
+- **畫面上的文字一律寫成 `i18n.T("代碼", "名稱", 值, …)`**，在繪製當下才取，所以切換後立刻生效。`init()` 時建立的資料用 `i18n.Text("代碼")`（`.String()` 時才翻譯）；套件層級的錯誤值用 `i18n.Error("代碼")`，包住其他錯誤用 `i18n.Errorf("代碼", "err", err)`（`errors.Is` 可用）。不要在啟動時把文字算好存起來。
+  - 圖樣、螢幕保護、檢查項目的說明用組出來的代碼：`pattern.<名稱>`、`saver.<名稱>`、`check.<名稱>.desc`／`.hint`。新增項目時三個語言包都要加。
+- **記錄（log）也翻譯**（使用者指定）；`panic` 給開發者看，維持中文。
+- 新增或修改文字：三個語言包一起改（en、zh-TW、ja），代碼依英文意思命名。`go test ./internal/i18n` 會檢查：每種內建語言的代碼與 `{名稱}` 參數一致（`Lint`）、沒有 fmt 格式動詞、程式裡用到的代碼都存在；各套件另有測試檢查組出來的代碼都有翻譯。
+- 版面：英文最寬，日文的片假名也偏長。位置盡量依 `ui.Measure` 計算；清單說明用 `fitText` 截斷（`shortDesc` 認得「寬 4 像素」「4 px wide」「幅 4 px」）；資訊列太長時自動換行（有全形空白的文字只在全形空白與標點斷開，按鍵和動作不會被拆開）。新增文字後三種語言都要用 `-snapshot` 看過。日文標籤放不下時用較短的說法（例如「セーバー」）。
+- 英文用語：Burn-in repair、Spot repair、Test screens、Screensaver only、Play time、When done、Info bar、Gray field、Gray steps、Marks、Manual、Slice。日文用語：焼き付き修復、部分修復、チェック画面、スクリーンセーバーのみ、再生時間、終了後、情報バー、グレー全画面、グレー階調、マーク、手動、区間。README 各語言版引用介面文字時用該語言的介面原文。
+- 外掛語言包的限制：內建字型只有中日英文的字，其他文字系統（韓文、西里爾字母等）可能顯示成方框（README 有說明）。
 
 ## 14. 局部修復（2026-12-09）
 
@@ -300,3 +307,5 @@ go build -trimpath -ldflags "-s -w -H windowsgui" -o dist/go-screen-burn-in-fixe
 - [x] 使用者手動測試（Windows）：全螢幕、選單操作、螢幕保護、檢查模式、多螢幕、真的關機 / 睡眠
 - [x] 局部修復模式與 `solid-flash` 圖樣（第 14 節，2026-12-09）
 - [x] 局部修復的實機確認（Windows，2026-12-09 使用者確認）
+- [x] 語言包（0.5.0，2026-12-09）：改用 go-desktop-kit 的 `desktop/i18n`、加入日文、預設跟著系統語言、記錄也翻譯（第 13 節）
+- [ ] 語言包的實機確認

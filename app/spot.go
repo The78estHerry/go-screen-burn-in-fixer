@@ -237,7 +237,7 @@ func (s *spotScene) command(a *App, cmd string, args ...string) error {
 	}
 	switch cmd {
 	case "esc":
-		log.Printf("局部修復結束（已播放 %v）", s.elapsed().Round(time.Second))
+		log.Print(i18n.T("log.spot_repair_stopped_played", "time", s.elapsed().Round(time.Second)))
 		a.saveConfig()
 		if a.opts.SkipMenu {
 			return ebiten.Termination
@@ -328,15 +328,13 @@ func (s *spotScene) Draw(a *App, screen *ebiten.Image) {
 
 	state := ""
 	if s.paused {
-		state = i18n.T("　［暫停］", "   [paused]")
+		state = i18n.T("scene.paused")
 	}
-	line1 := fmt.Sprintf(i18n.T("局部修復 %s　方塊 %d px × %d　剩餘 %s　%.0f FPS%s", "Spot repair %s   %d px squares × %d   %s left   %.0f FPS%s"),
-		pt.Name(), s.size, len(ps), formatDuration(s.timer-s.elapsed()), ebiten.ActualFPS(), state)
+	line1 := i18n.T("spot.spot_repair_px_squares_left_fps", "pattern", pt.Name(), "size", s.size, "n", len(ps), "time", formatDuration(s.timer-s.elapsed()), "fps", fmt.Sprintf("%.0f", ebiten.ActualFPS()), "state", state)
 	lines := []string{line1}
 	if len(ps) == 0 {
-		lines = append(lines, i18n.T("沒有方塊：在要修復的位置點一下新增", "No squares: click where you want one"))
+		lines = append(lines, i18n.T("spot.no_squares_click_where_you_want"))
 	}
-	lines = append(lines, i18n.T("Esc 回到選單　空白鍵 暫停　← → 切換圖樣　拖曳 移動方塊　點空白處 新增　右鍵 移除　滾輪／+ - 大小　H 資訊列　按住 S 顯示",
-		"Esc menu   Space pause   ← → change pattern   drag move square   click empty area add   right-click remove   wheel / + - size   H info bar   hold S show"))
+	lines = append(lines, i18n.T("spot.esc_menu_space_pause_change_pattern"))
 	s.info.draw(screen, lines...)
 }

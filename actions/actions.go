@@ -8,7 +8,7 @@ import (
 )
 
 // ErrUnsupported 代表目前平台不支援這個電源操作。
-var ErrUnsupported error = i18n.Error{ZH: "目前平台不支援這個電源操作", EN: "this power action is not supported on this platform"}
+var ErrUnsupported error = i18n.Error("action.unsupported_platform")
 
 // After 是播放時間到之後的動作。
 type After string
@@ -27,13 +27,13 @@ var All = []After{Quit, Shutdown, Sleep, Screensaver}
 func (a After) Label() string {
 	switch a {
 	case Quit:
-		return i18n.T("關閉程式", "Quit")
+		return i18n.T("action.quit")
 	case Shutdown:
-		return i18n.T("關機", "Shut down")
+		return i18n.T("action.shut_down")
 	case Sleep:
-		return i18n.T("睡眠", "Sleep")
+		return i18n.T("action.sleep")
 	case Screensaver:
-		return i18n.T("螢幕保護", "Screensaver")
+		return i18n.T("action.screensaver")
 	}
 	return string(a)
 }
@@ -42,9 +42,9 @@ func (a After) Label() string {
 func (a After) Verb() string {
 	switch a {
 	case Shutdown:
-		return i18n.T("關機", "shut down")
+		return i18n.T("action.shut_down_2")
 	case Sleep:
-		return i18n.T("睡眠", "sleep")
+		return i18n.T("action.sleep_2")
 	}
 	return a.Label()
 }
@@ -53,9 +53,9 @@ func (a After) Verb() string {
 func (a After) CountdownTitle() string {
 	switch a {
 	case Shutdown:
-		return i18n.T("即將關機", "Shutting down")
+		return i18n.T("action.shutting_down")
 	case Sleep:
-		return i18n.T("即將睡眠", "Going to sleep")
+		return i18n.T("action.going_to_sleep")
 	}
 	return a.Label()
 }
@@ -72,7 +72,7 @@ func ParseAfter(s string) (After, error) {
 			return a, nil
 		}
 	}
-	return "", fmt.Errorf(i18n.T("不支援的後續動作 %q（可用：quit、shutdown、sleep、screensaver）", "unsupported action %q (available: quit, shutdown, sleep, screensaver)"), s)
+	return "", i18n.Errorf("action.unsupported_action_available_quit_shutdown_sleep", "action", fmt.Sprintf("%q", s))
 }
 
 // Execute 執行關機或睡眠。其他動作由呼叫端處理，這裡直接回傳 nil。

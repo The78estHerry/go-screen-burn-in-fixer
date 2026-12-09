@@ -57,15 +57,15 @@ func init() {
 
 	Register(NewGraySteps(DefaultGrayLevels))
 
-	// 紅綠藍單色
-	var colorSteps []i18n.Text
+	// 紅綠藍單色（說明與每一階的名稱在語言包的 check.<名稱>.*）
+	var colorSteps []func() string
 	var colors []color.Color
 	for _, c := range []struct {
-		name    i18n.Text
+		key     string
 		r, g, b bool
-	}{{i18n.Text{ZH: "紅", EN: "Red"}, true, false, false}, {i18n.Text{ZH: "綠", EN: "Green"}, false, true, false}, {i18n.Text{ZH: "藍", EN: "Blue"}, false, false, true}} {
+	}{{"check.color.red", true, false, false}, {"check.color.green", false, true, false}, {"check.color.blue", false, false, true}} {
 		for _, p := range colorLevels {
-			colorSteps = append(colorSteps, i18n.Text{ZH: fmt.Sprintf("%s %d%%", c.name.ZH, p), EN: fmt.Sprintf("%s %d%%", c.name.EN, p)})
+			colorSteps = append(colorSteps, func() string { return i18n.T("check.color-field.step", "color", i18n.T(c.key), "pct", p) })
 			v := level(p)
 			pick := func(on bool) uint8 {
 				if on {
@@ -76,64 +76,42 @@ func init() {
 			colors = append(colors, color.RGBA{pick(c.r), pick(c.g), pick(c.b), 0xff})
 		}
 	}
-	Register(&fillCheck{
-		name: "color-field",
-		desc: i18n.Text{ZH: "紅綠藍單色 25/50/100%", EN: "Red, green, blue 25/50/100%"},
-		hint: i18n.Text{ZH: "子像素老化不平均時，影子常只出現在某一種顏色。100% 畫面上的黑點代表該顏色的子像素壞了。",
-			EN: "When subpixels age unevenly, shadows often appear in only one color. Black dots on a 100% screen mean that color's subpixel is dead."},
-		steps: colorSteps, colors: colors,
-	})
+	Register(&fillCheck{name: "color-field", steps: colorSteps, colors: colors})
 
 	Register(retentionTest{})
 
-	Register(&fillCheck{
-		name: "black",
-		desc: i18n.Text{ZH: "全黑", EN: "Full black"},
-		hint: i18n.Text{ZH: "找出一直亮著的點（亮點、卡住的像素），可能是紅、綠、藍或白色。",
-			EN: "Look for dots that stay lit (bright or stuck pixels); they may be red, green, blue or white."},
-		steps: []i18n.Text{{ZH: "全黑", EN: "Full black"}}, colors: []color.Color{color.Black},
-	})
-	Register(&fillCheck{
-		name: "white",
-		desc: i18n.Text{ZH: "全白", EN: "Full white"},
-		hint: i18n.Text{ZH: "找出不亮的黑點（暗點、死像素），也可以看出螢幕上的灰塵或異物。",
-			EN: "Look for dark dots that never light up (dead pixels); dust or debris on the screen also shows up."},
-		steps: []i18n.Text{{ZH: "全白", EN: "Full white"}}, colors: []color.Color{color.White},
-	})
+	Register(&fillCheck{name: "black", steps: []func() string{textOf("check.black.desc")}, colors: []color.Color{color.Black}})
+	Register(&fillCheck{name: "white", steps: []func() string{textOf("check.white.desc")}, colors: []color.Color{color.White}})
 
-	var nbSteps []i18n.Text
+	var nbSteps []func() string
 	var nbColors []color.Color
 	for _, p := range nearBlackLevels {
-		nbSteps = append(nbSteps, i18n.Text{ZH: fmt.Sprintf("近黑 %d%%", p), EN: fmt.Sprintf("Near black %d%%", p)})
+		nbSteps = append(nbSteps, func() string { return i18n.T("check.near-black.step", "pct", p) })
 		v := level(p)
 		nbColors = append(nbColors, color.RGBA{v, v, v, 0xff})
 	}
-	Register(&fillCheck{
-		name: "near-black",
-		desc: i18n.Text{ZH: "近黑 1–5%", EN: "Near black 1–5%"},
-		hint: i18n.Text{ZH: "找出暗部不均勻（雲斑、mura）、四周或角落偏亮偏暗。請在昏暗的環境下觀看。",
-			EN: "Look for uneven dark areas (clouding, mura) and edges or corners that are brighter or darker. View in a dim room."},
-		steps: nbSteps, colors: nbColors,
-	})
+	Register(&fillCheck{name: "near-black", steps: nbSteps, colors: nbColors})
 
 	Register(&gradientCheck{shader: gfx.NewShader("gradient", gradientSrc)})
 }
 
-// fillCheck：每一階是一個全畫面單色。
+// textOf 回傳取得 key 文字的函式（顯示時才依目前語言決定）。
+func textOf(key string) func() string { return func() string { return i18n.T(key) } }
+
+// fillCheck：每一階是一個全畫面單色。說明與提示在語言包的 check.<名稱>.desc、check.<名稱>.hint。
 type fillCheck struct {
-	name       string
-	desc, hint i18n.Text
-	steps      []i18n.Text
-	colors     []color.Color
+	name   string
+	steps  []func() string // 每一階的名稱（顯示時才產生文字）
+	colors []color.Color
 }
 
 func (c *fillCheck) Name() string        { return c.name }
-func (c *fillCheck) Description() string { return c.desc.String() }
-func (c *fillCheck) Hint() string        { return c.hint.String() }
+func (c *fillCheck) Description() string { return i18n.T("check." + c.name + ".desc") }
+func (c *fillCheck) Hint() string        { return i18n.T("check." + c.name + ".hint") }
 func (c *fillCheck) Steps() []string {
 	steps := make([]string, len(c.steps))
 	for i, st := range c.steps {
-		steps[i] = st.String()
+		steps[i] = st()
 	}
 	return steps
 }
@@ -174,18 +152,17 @@ func (g *GrayField) Levels() []int {
 
 // GrayLabel 回傳灰階的說明，例如「灰階 128（50.2%）」；百分比是訊號值的比例。
 func GrayLabel(v int) string {
-	return fmt.Sprintf(i18n.T("灰階 %d（%.1f%%）", "Gray %d (%.1f%%)"), v, float64(v)*100/255)
+	return i18n.T("check.gray_label", "v", v, "pct", fmt.Sprintf("%.1f", float64(v)*100/255))
 }
 
 func (*GrayField) Name() string { return "gray-field" }
 func (*GrayField) Description() string {
-	return i18n.T("灰階全畫面（最暗到最亮分階）", "Full-screen gray (darkest to brightest in steps)")
+	return i18n.T("check.full_screen_gray_darkest_to_brightest")
 }
 func (*GrayField) Hint() string {
-	return i18n.T("找出比周圍暗（或亮）的影子，例如工作列、圖示、視窗邊框、遊戲 HUD。烙印在 18–35% 最容易看出來。按住右鍵左右拖曳可調整灰階。",
-		"Look for shadows darker (or brighter) than their surroundings, such as the taskbar, icons, window borders or a game HUD. Burn-in is easiest to see at 18–35%. Hold the right mouse button and drag left / right to adjust the gray level.")
+	return i18n.T("check.look_for_shadows_darker_or_brighter")
 }
-func (*GrayField) Steps() []string { return []string{i18n.T("灰階全畫面", "Full-screen gray")} }
+func (*GrayField) Steps() []string { return []string{i18n.T("check.full_screen_gray")} }
 
 func (g *GrayField) Draw(dst *ebiten.Image, _ int, _ float64) {
 	v := uint8(min(max(g.Value, 0), 255))
@@ -213,14 +190,13 @@ func ClampGrayLevels(n int) int {
 
 func (*GraySteps) Name() string { return "gray-steps" }
 func (*GraySteps) Description() string {
-	return i18n.T("灰階分階（階數可自訂）", "Gray steps (adjustable count)")
+	return i18n.T("check.gray_steps_adjustable_count")
 }
 func (*GraySteps) Hint() string {
-	return i18n.T("相鄰的色帶應該都分得出來。暗部黏在一起代表暗部細節被吃掉；某一段特別寬或出現色偏，代表那一段灰階有問題。",
-		"Every pair of neighboring bands should be distinguishable. Dark bands merging together means shadow detail is lost; a band that is unusually wide or tinted means that gray range has a problem.")
+	return i18n.T("check.every_pair_of_neighboring_bands_should")
 }
 func (g *GraySteps) Steps() []string {
-	return []string{fmt.Sprintf(i18n.T("灰階 %d 階", "%d gray steps"), g.Levels)}
+	return []string{i18n.T("check.gray_steps_count", "n", g.Levels)}
 }
 
 func (g *GraySteps) Draw(dst *ebiten.Image, _ int, _ float64) {
@@ -232,14 +208,13 @@ type gradientCheck struct{ shader *gfx.Shader }
 
 func (*gradientCheck) Name() string { return "gradient" }
 func (*gradientCheck) Description() string {
-	return i18n.T("漸層 水平／垂直", "Gradients horizontal / vertical")
+	return i18n.T("check.gradients_horizontal_vertical")
 }
 func (*gradientCheck) Hint() string {
-	return i18n.T("找出不規則的斷層或色偏（局部老化）。8 位元畫面每個顏色只有 256 階，均勻的細小階梯是正常的。",
-		"Look for irregular banding or color shifts (local aging). An 8-bit image has only 256 levels per color, so even, fine steps are normal.")
+	return i18n.T("check.look_for_irregular_banding_or_color")
 }
 func (*gradientCheck) Steps() []string {
-	return []string{i18n.T("漸層 水平", "Gradient horizontal"), i18n.T("漸層 垂直", "Gradient vertical")}
+	return []string{i18n.T("check.gradient_horizontal"), i18n.T("check.gradient_vertical")}
 }
 
 func (c *gradientCheck) Draw(dst *ebiten.Image, step int, _ float64) {
@@ -250,13 +225,12 @@ func (c *gradientCheck) Draw(dst *ebiten.Image, step int, _ float64) {
 type retentionTest struct{}
 
 func (retentionTest) Name() string        { return "retention-test" }
-func (retentionTest) Description() string { return i18n.T("殘影測試", "Image retention test") }
+func (retentionTest) Description() string { return i18n.T("check.image_retention_test") }
 func (retentionTest) Hint() string {
-	return fmt.Sprintf(i18n.T("先顯示 %d 秒黑白格紋，再切換成灰色。觀察格紋的殘影要多久才消失：消失得越慢，代表目前的亮度設定越容易留下暫時性殘影。",
-		"Shows a black and white checkerboard for %d seconds, then switches to gray. Watch how long the afterimage takes to fade: the slower it fades, the more easily the current brightness setting leaves temporary image retention."), RetentionPatternSeconds)
+	return i18n.T("check.shows_a_black_and_white_checkerboard", "s", RetentionPatternSeconds)
 }
 func (retentionTest) Steps() []string {
-	return []string{i18n.T("殘影測試", "Image retention test")}
+	return []string{i18n.T("check.image_retention_test")}
 }
 
 var retentionGray = color.RGBA{0x80, 0x80, 0x80, 0xff}
@@ -284,7 +258,7 @@ func (retentionTest) Draw(dst *ebiten.Image, _ int, t float64) {
 // Status 回傳資訊列顯示的狀態文字。
 func (retentionTest) Status(_ int, t float64) string {
 	if t < RetentionPatternSeconds {
-		return fmt.Sprintf(i18n.T("請注視格紋，%d 秒後切換成灰色", "Watch the checkerboard; switching to gray in %d s"), int(math.Ceil(RetentionPatternSeconds-t)))
+		return i18n.T("check.watch_the_checkerboard_switching_to_gray", "s", int(math.Ceil(RetentionPatternSeconds-t)))
 	}
-	return fmt.Sprintf(i18n.T("已切換成灰色 %d 秒：格紋殘影消失了嗎？", "Gray for %d s: has the checkerboard afterimage faded?"), int(t-RetentionPatternSeconds))
+	return i18n.T("check.gray_for_s_has_the_checkerboard", "s", int(t-RetentionPatternSeconds))
 }

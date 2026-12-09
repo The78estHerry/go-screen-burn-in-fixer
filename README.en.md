@@ -127,7 +127,9 @@ The settings menu can be used entirely from the keyboard: ↑↓ select, ←→ 
 
 ### Interface language
 
-The interface is available in **English** and **Traditional Chinese**; English is the default. Click "English | 中文" in the top right of the first warning screen or of the settings menu to switch (on the warning screen ← → also work; in the menu press ↑ to move to the top, then ←→). All text changes immediately and the choice is saved in the settings file. On the command line, use `-lang en` or `-lang zh`.
+The interface is available in **English**, **Traditional Chinese** and **Japanese**. At first it follows the system language (any Chinese, including Simplified, uses Traditional Chinese; unsupported languages use English). Click "English | 中文 | 日本語" in the top right of the first warning screen or of the settings menu to switch (on the warning screen ← → also work; in the menu press ↑ to move to the top, then ←→). All text changes immediately and the choice is saved in the settings file. On the command line, use `-lang en`, `-lang zh-TW` or `-lang ja`.
+
+**Language packs**: create a `lang` folder next to the settings file and put `<language code>.json` in it (for example `fr.json`); the language then appears in the menu. The content is `{"key": "text"}`; translate from the built-in `internal/i18n/locales/en.json`. Missing strings are shown in English. Only plain text is accepted; HTML and the like are not loaded. The built-in font only covers Chinese, Japanese and English characters, so other scripts (such as Hangul or Cyrillic) may not display.
 
 ### Multiple monitors
 
@@ -262,7 +264,7 @@ go-screen-burn-in-fixer.exe -monitor all -shuffle -timer 1h -after sleep
 | `-monitor` | Monitors to use (from 1): `2`, `1,2` or `all` |
 | `-shuffle` | Shuffle playback |
 | `-shuffle-slice` | Seconds per slice when shuffling; `0` means random 15–60 s |
-| `-lang` | Interface language: `en` (English, default) or `zh` (Traditional Chinese) |
+| `-lang` | Interface language: `en` (English), `zh-TW` (Traditional Chinese), `ja` (Japanese) or a language pack's code (default: the menu setting, or the system language) |
 | `-list` | List all patterns and screensavers |
 | `-list-monitors` | List monitors (current resolution and EDID native resolution) |
 | `-windowed` | Run in a window |
@@ -315,6 +317,6 @@ Current progress, items still awaiting real-hardware testing and known limitatio
 
 This project is licensed under the [MIT License](LICENSE).
 
-The embedded font Noto Sans TC (subset) is licensed under the [SIL Open Font License 1.1](internal/ui/NotoSansTC-LICENSE.txt).
+The embedded fonts Noto Sans TC and Noto Sans JP (subsets) are licensed under the SIL Open Font License 1.1 ([TC](internal/ui/NotoSansTC-LICENSE.txt), [JP](internal/ui/NotoSansJP-LICENSE.txt)).
 
 If this tool helps you, sponsorship to support development is welcome via [PayPal](https://paypal.me/The78ester) or [Ko-fi](https://ko-fi.com/the78ester).

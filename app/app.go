@@ -52,7 +52,7 @@ type monitor struct {
 	key  string           // 識別字串：標記依此分開儲存
 }
 
-func (mon monitor) prefix() string { return fmt.Sprintf(i18n.T("%d：", "%d: "), mon.n) }
+func (mon monitor) prefix() string { return i18n.T("app.monitor_prefix", "n", mon.n) }
 
 // label 是完整說明（只有一個螢幕時顯示）。
 func (mon monitor) label() string {
@@ -149,7 +149,7 @@ func (a *App) refreshMonitors() {
 	ms := ebiten.AppendMonitors(nil)
 	ds, err := display.Displays()
 	if err != nil {
-		log.Printf("無法取得顯示器資訊: %v", err)
+		log.Print(i18n.T("log.cannot_get_display_information", "err", err))
 	}
 	used := make([]bool, len(ds))
 	a.monitors = a.monitors[:0]
@@ -247,9 +247,9 @@ func (a *App) goPlay(base program.Program, timer time.Duration) {
 			a.seed = rand.Uint64()
 		}
 		p = program.Shuffle(base, time.Duration(a.cfg.ShuffleSlice)*time.Second, a.seed, timer)
-		log.Printf("開始播放（洗牌，種子 %d）：%s，播放時間 %v", a.seed, base, timer)
+		log.Print(i18n.T("log.playing_shuffled_seed_play_time", "seed", a.seed, "program", base, "time", timer))
 	} else {
-		log.Printf("開始播放：%s，播放時間 %v", p, timer)
+		log.Print(i18n.T("log.playing_play_time", "program", p, "time", timer))
 	}
 	a.setPlayMode()
 	a.scene = newPlayScene(p, timer, a.cfg.InfoBar)
@@ -257,7 +257,7 @@ func (a *App) goPlay(base program.Program, timer time.Duration) {
 }
 
 func (a *App) goCheck(seq []CheckStep) {
-	log.Printf("開始檢查：共 %d 階", len(seq))
+	log.Print(i18n.T("log.starting_test_steps", "n", len(seq)))
 	a.setPlayMode()
 	a.scene = newCheckScene(seq, a.cfg.InfoBar)
 	a.startChildren(ModeCheck, nil, 0)
@@ -265,7 +265,7 @@ func (a *App) goCheck(seq []CheckStep) {
 
 // goSpot 開始局部修復：黑底上只在標記位置的小方塊裡播放圖樣。
 func (a *App) goSpot(timer time.Duration) {
-	log.Printf("開始局部修復：%s，方塊 %d px，播放時間 %v", a.cfg.SpotPattern, a.cfg.SpotSize, timer)
+	log.Print(i18n.T("log.starting_spot_repair_px_squares_play", "pattern", a.cfg.SpotPattern, "size", a.cfg.SpotSize, "time", timer))
 	a.setPlayMode()
 	a.scene = newSpotScene(a, a.cfg.SpotPattern, a.cfg.SpotSize, timer)
 	a.startChildren(ModeSpot, nil, timer)
@@ -277,13 +277,13 @@ func (a *App) saveConfig() {
 		return
 	}
 	if err := a.cfg.Save(a.opts.ConfigPath); err != nil {
-		log.Printf("無法儲存設定: %v", err)
+		log.Print(i18n.T("log.cannot_save_settings", "err", err))
 	}
 }
 
 // goSaver 切換成螢幕保護畫面；多螢幕播放中時，其他螢幕也一起切換。
 func (a *App) goSaver() {
-	log.Printf("螢幕保護：%s", a.cfg.Screensaver)
+	log.Print(i18n.T("log.screensaver", "name", a.cfg.Screensaver))
 	a.setPlayMode()
 	a.scene = newSaverScene(a.cfg.Screensaver)
 	a.broadcast("saver")
@@ -292,7 +292,7 @@ func (a *App) goSaver() {
 
 // finishPlay 在播放時間到時執行後續動作。
 func (a *App) finishPlay() error {
-	log.Printf("播放時間到，後續動作：%s", a.cfg.After)
+	log.Print(i18n.T("log.play_time_is_up_next", "action", a.cfg.After))
 	switch a.cfg.After {
 	case actions.Quit:
 		return ebiten.Termination

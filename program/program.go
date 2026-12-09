@@ -48,19 +48,19 @@ func Parse(s string) (Program, error) {
 		}
 		name, secs, ok := strings.Cut(item, ":")
 		if !ok {
-			return nil, fmt.Errorf(i18n.T("節目表格式錯誤 %q：應為 圖樣:秒數", "invalid program item %q: expected pattern:seconds"), item)
+			return nil, i18n.Errorf("program.invalid_program_item_expected_pattern_seconds", "item", fmt.Sprintf("%q", item))
 		}
 		if _, ok := patterns.Get(name); !ok {
-			return nil, fmt.Errorf(i18n.T("沒有名為 %q 的圖樣", "no pattern named %q"), name)
+			return nil, i18n.Errorf("cli.no_pattern_named", "name", fmt.Sprintf("%q", name))
 		}
 		n, err := strconv.ParseFloat(secs, 64)
 		if err != nil || n <= 0 {
-			return nil, fmt.Errorf(i18n.T("圖樣 %s 的秒數無效：%q", "invalid seconds for pattern %s: %q"), name, secs)
+			return nil, i18n.Errorf("program.invalid_seconds_for_pattern", "pattern", name, "value", fmt.Sprintf("%q", secs))
 		}
 		p = append(p, Segment{Pattern: name, Duration: time.Duration(n * float64(time.Second))})
 	}
 	if len(p) == 0 {
-		return nil, errors.New(i18n.T("節目表是空的", "the program is empty"))
+		return nil, errors.New(i18n.T("program.the_program_is_empty"))
 	}
 	return p, nil
 }

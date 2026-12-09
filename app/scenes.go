@@ -6,6 +6,7 @@ import (
 	"log"
 	"math"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -67,40 +68,18 @@ func (warningScene) Draw(a *App, screen *ebiten.Image) {
 	cx := ox + WindowWidth/2*s
 	f := breathNow()
 	langSwitch(&a.cfg, nil).draw(&painter{dst: screen, s: s, ox: ox, oy: oy}, false, false)
-	ui.Text(screen, i18n.T("⚠ 警告", "⚠ Warning"), cx, oy+150*s, 44*s, dimmed(ui.ColorWarning, f), ui.Center)
-	lines := []string{
-		"本程式內含快速閃爍的畫面。",
-		"光敏性癲癇患者或對閃光敏感的人請勿觀看，",
-		"播放時也請避免一直盯著螢幕。",
-		"",
-		"OLED 烙印是永久性的面板老化，無法用任何畫面修復；",
-		"本工具可能有助於減輕暫時性殘影或喚醒卡住的像素，但不保證有效。",
-		"",
-		"使用風險自負，作者不對螢幕損壞或其他後果負責。",
-	}
-	if i18n.Current() == i18n.EN {
-		lines = []string{
-			"This program contains rapidly flashing images.",
-			"Do not watch if you have photosensitive epilepsy or are sensitive to flashing lights.",
-			"Avoid staring at the screen during playback.",
-			"",
-			"OLED burn-in is permanent panel aging and cannot be fixed by any image.",
-			"This tool may help reduce temporary image retention or wake stuck pixels,",
-			"but there is no guarantee.",
-			"",
-			"Use at your own risk. The author is not responsible",
-			"for any damage to your display or other consequences.",
-		}
-	}
+	ui.Text(screen, i18n.T("scene.warning"), cx, oy+150*s, 44*s, dimmed(ui.ColorWarning, f), ui.Center)
+	// 警告內文在語言包的 scene.warning.body，一行一句（空行分段）。
+	lines := strings.Split(i18n.T("scene.warning.body"), "\n")
 	const top, lineH = 240.0, 36.0
 	for i, l := range lines {
 		ui.Text(screen, l, cx, oy+(top+float64(i)*lineH)*s, 22*s, dimmed(ui.ColorText, f), ui.Center)
 	}
-	// 「按任意鍵」放在說明下方（英文行數較多，跟著往下）。
+	// 「按任意鍵」放在說明下方（行數多的語言跟著往下）。
 	hintY := max(560, top+float64(len(lines)-1)*lineH+62)
-	ui.Text(screen, i18n.T("按任意鍵或點一下繼續　　Esc 結束", "Press any key or click to continue        Esc to quit"), cx, oy+hintY*s, 20*s, dimmed(ui.ColorDim, f), ui.Center)
-	// 語言切換的說明固定兩種語言都寫，看不懂目前語言的人也知道怎麼切換。
-	ui.Text(screen, "← →  Language / 語言", cx, oy+(hintY+36)*s, 16*s, dimmed(ui.ColorDim, f), ui.Center)
+	ui.Text(screen, i18n.T("scene.press_any_key_or_click_to"), cx, oy+hintY*s, 20*s, dimmed(ui.ColorDim, f), ui.Center)
+	// 語言切換的說明用每種語言的「語言」一詞並列，看不懂目前語言的人也知道怎麼切換。
+	ui.Text(screen, "← →  "+strings.Join(i18n.Words(), " / "), cx, oy+(hintY+36)*s, 16*s, dimmed(ui.ColorDim, f), ui.Center)
 }
 
 // ── 播放 Burn-In ─────────────────────────────────────────
@@ -253,17 +232,15 @@ func (s *playScene) Draw(a *App, screen *ebiten.Image) {
 	}
 	state := ""
 	if s.paused {
-		state = i18n.T("　［暫停］", "   [paused]")
+		state = i18n.T("scene.paused")
 	}
 	seg := s.prog[idx]
-	where := fmt.Sprintf(i18n.T("（%d/%d）", " (%d/%d)"), idx+1, len(s.prog))
+	where := i18n.T("scene.segment_of", "n", idx+1, "total", len(s.prog))
 	if seg.PatternTotal > 0 { // 洗牌：顯示這個圖樣在這一輪已播放的時間
-		where = fmt.Sprintf(i18n.T("　本輪 %s / %s", "   this round %s / %s"), formatDuration(seg.Played+off), formatDuration(seg.PatternTotal))
+		where = i18n.T("scene.this_round", "played", formatDuration(seg.Played+off), "total", formatDuration(seg.PatternTotal))
 	}
-	line1 := fmt.Sprintf(i18n.T("%s%s　剩餘 %s　%.0f FPS%s", "%s%s   %s left   %.0f FPS%s"),
-		seg.Pattern, where, formatDuration(s.timer-s.elapsed()), ebiten.ActualFPS(), state)
-	s.info.draw(screen, line1, i18n.T("Esc 回到選單　空白鍵 暫停　← → 切換圖樣　H 資訊列　按住 S 顯示",
-		"Esc menu   Space pause   ← → change pattern   H info bar   hold S show"))
+	line1 := i18n.T("scene.left_fps", "pattern", seg.Pattern, "where", where, "time", formatDuration(s.timer-s.elapsed()), "fps", fmt.Sprintf("%.0f", ebiten.ActualFPS()), "state", state)
+	s.info.draw(screen, line1, i18n.T("scene.esc_menu_space_pause_change_pattern"))
 }
 
 // formatDuration 把時間格式化成 h:mm:ss 或 m:ss。
@@ -304,15 +281,15 @@ func (s *countdownScene) Update(a *App) error {
 		return nil
 	}
 	if a.opts.DryRun {
-		log.Printf("測試模式：倒數結束，略過「%s」", s.action.Label())
-		a.showMessage(fmt.Sprintf(i18n.T("測試模式（-dry-run）：此時會「%s」，實際未執行。", "Test mode (-dry-run): would %s now, but did not."), s.action.Verb()), 10*time.Second, func() error {
+		log.Print(i18n.T("log.test_mode_countdown_finished_skipped", "action", s.action.Label()))
+		a.showMessage(i18n.T("scene.test_mode_dry_run_would_now", "action", s.action.Verb()), 10*time.Second, func() error {
 			a.goMenu()
 			return nil
 		})
 		return nil
 	}
 	if err := actions.Execute(s.action); err != nil {
-		a.showMessage(fmt.Sprintf(i18n.T("無法%s：%v", "Could not %s: %v"), s.action.Verb(), err), time.Minute, func() error {
+		a.showMessage(i18n.T("scene.could_not", "action", s.action.Verb(), "err", err), time.Minute, func() error {
 			a.goMenu()
 			return nil
 		})
@@ -345,9 +322,9 @@ func (s *countdownScene) Draw(a *App, screen *ebiten.Image) {
 	f := breath(elapsed) // 從最亮開始呼吸
 	ui.Text(screen, s.action.CountdownTitle(), cx, oy+200*sc, 40*sc, dimmed(ui.ColorText, f), ui.Center)
 	ui.Text(screen, fmt.Sprintf("%d", int(math.Ceil(left.Seconds()))), cx, oy+280*sc, 120*sc, dimmed(ui.ColorWarning, f), ui.Center)
-	ui.Text(screen, i18n.T("按任意鍵、點一下或移動滑鼠取消", "Press any key, click or move the mouse to cancel"), cx, oy+480*sc, 24*sc, dimmed(ui.ColorDim, f), ui.Center)
+	ui.Text(screen, i18n.T("scene.press_any_key_click_or_move"), cx, oy+480*sc, 24*sc, dimmed(ui.ColorDim, f), ui.Center)
 	if a.opts.DryRun {
-		ui.Text(screen, i18n.T("（測試模式：不會真的執行）", "(Test mode: nothing will actually happen)"), cx, oy+530*sc, 20*sc, dimmed(ui.ColorDim, f), ui.Center)
+		ui.Text(screen, i18n.T("scene.test_mode_nothing_will_actually_happen"), cx, oy+530*sc, 20*sc, dimmed(ui.ColorDim, f), ui.Center)
 	}
 }
 
@@ -457,5 +434,5 @@ func (s *messageScene) Draw(a *App, screen *ebiten.Image) {
 	cx := ox + WindowWidth/2*sc
 	f := breathNow()
 	ui.Text(screen, s.msg, cx, oy+300*sc, 24*sc, dimmed(ui.ColorText, f), ui.Center)
-	ui.Text(screen, i18n.T("按任意鍵繼續", "Press any key to continue"), cx, oy+400*sc, 20*sc, dimmed(ui.ColorDim, f), ui.Center)
+	ui.Text(screen, i18n.T("scene.press_any_key_to_continue"), cx, oy+400*sc, 20*sc, dimmed(ui.ColorDim, f), ui.Center)
 }

@@ -17,10 +17,10 @@ import (
 )
 
 // Snapshot 把各個畫面畫到離屏影像並存成 PNG（開發用）。不需要操作滑鼠鍵盤，
-// 也不會切換全螢幕，用來檢查版面與文字。兩種語言各存一份：<dir>/en/、<dir>/zh/。
+// 也不會切換全螢幕，用來檢查版面與文字。每種內建語言各存一份：<dir>/en/、<dir>/zh-TW/、<dir>/ja/。
 func Snapshot(opts Options, dir string) error {
-	for _, l := range []i18n.Lang{i18n.EN, i18n.ZH} {
-		if err := os.MkdirAll(filepath.Join(dir, string(l)), 0o755); err != nil {
+	for _, l := range i18n.Builtin {
+		if err := os.MkdirAll(filepath.Join(dir, l), 0o755); err != nil {
 			return err
 		}
 	}
@@ -120,7 +120,7 @@ func (g *snapshotGame) Update() error {
 	img := ebiten.NewImage(WindowWidth, WindowHeight)
 	pix := make([]byte, 4*WindowWidth*WindowHeight)
 	defer i18n.Set(i18n.Current())
-	for _, l := range []i18n.Lang{i18n.EN, i18n.ZH} {
+	for _, l := range i18n.Builtin {
 		i18n.Set(l)
 		for _, s := range shots {
 			orig, origMons := a.cfg, a.monitors
@@ -132,7 +132,7 @@ func (g *snapshotGame) Update() error {
 			s.scene.Draw(a, img)
 			a.cfg, a.monitors = orig, origMons
 			img.ReadPixels(pix)
-			path := filepath.Join(g.dir, string(l), s.name+".png")
+			path := filepath.Join(g.dir, l, s.name+".png")
 			if err := savePNG(path, pix); err != nil {
 				g.err = err
 				return ebiten.Termination

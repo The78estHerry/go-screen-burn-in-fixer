@@ -22,17 +22,16 @@ const Speed = 5.0
 
 func init() {
 	Register(driftClock{})
-	Register(&shaderSaver{name: "aurora", desc: i18n.Text{ZH: "流動的深色漸層色帶", EN: "Flowing dark gradient bands"}, shader: gfx.NewShader("aurora", auroraSrc)})
+	Register(&shaderSaver{name: "aurora", shader: gfx.NewShader("aurora", auroraSrc)})
 }
 
 type shaderSaver struct {
 	name   string
-	desc   i18n.Text
 	shader *gfx.Shader
 }
 
 func (s *shaderSaver) Name() string        { return s.name }
-func (s *shaderSaver) Description() string { return s.desc.String() }
+func (s *shaderSaver) Description() string { return i18n.T("saver." + s.name) }
 
 func (s *shaderSaver) Draw(dst *ebiten.Image, st State) {
 	s.shader.Draw(dst, map[string]any{
@@ -59,7 +58,7 @@ func mustFontSource() *text.GoTextFaceSource {
 
 func (driftClock) Name() string { return "drift-clock" }
 func (driftClock) Description() string {
-	return i18n.T("在整個螢幕漂移、慢慢變色的時鐘", "A clock drifting across the screen, slowly changing color")
+	return i18n.T("saver.drift-clock")
 }
 
 func (driftClock) Draw(dst *ebiten.Image, st State) {

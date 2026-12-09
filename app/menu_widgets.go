@@ -1,8 +1,8 @@
 package app
 
 import (
-	"fmt"
 	"image/color"
+	"regexp"
 	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -172,9 +172,9 @@ func scaleFor(w, h int) (s, ox, oy float64) {
 
 func formatSeconds(sec int) string {
 	if sec >= 60 && sec%60 == 0 {
-		return fmt.Sprintf(i18n.T("%d 分", "%d min"), sec/60)
+		return i18n.T("unit.minutes", "n", sec/60)
 	}
-	return fmt.Sprintf(i18n.T("%d 秒", "%d s"), sec)
+	return i18n.T("unit.seconds", "n", sec)
 }
 
 // 清單列說明文字的大小與寬度上限（說明從 colLabel+175 開始，到秒數選擇器之前）。
@@ -191,14 +191,13 @@ func shortDesc(s string) string {
 		base, paren, _ = strings.Cut(s, " (")
 	}
 	suffix := ""
-	var n int
-	if _, err := fmt.Sscanf(paren, "寬 %d 像素", &n); err == nil {
-		suffix = fmt.Sprintf(" %d px", n)
-	} else if _, err := fmt.Sscanf(paren, "%d px", &n); err == nil {
-		suffix = fmt.Sprintf(" %d px", n)
+	if m := pxRe.FindStringSubmatch(paren); m != nil { // 括號裡的寬度：寬 4 像素、4 px wide、幅 4 px…
+		suffix = " " + m[1] + " px"
 	}
 	return fitText(base, suffix, descSize, descMaxW)
 }
+
+var pxRe = regexp.MustCompile(`(\d+)\s*(?:px|像素|ピクセル)`)
 
 // fitText 回傳「s＋suffix」；寬度超過 maxW 時從 s 的尾端截斷並加上「…」（suffix 保留）。
 func fitText(s, suffix string, size, maxW float64) string {

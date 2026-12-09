@@ -111,7 +111,7 @@ func TestLoadConfigGrayField(t *testing.T) {
 }
 
 // withLang 在指定語言下執行 f，結束後恢復原本的語言。
-func withLang(l i18n.Lang, f func()) {
+func withLang(l string, f func()) {
 	defer i18n.Set(i18n.Current())
 	i18n.Set(l)
 	f()
@@ -248,10 +248,12 @@ func TestFormatTimer(t *testing.T) {
 	})
 }
 
-// 設定檔沒有 lang 時預設英文；zh-TW 之類的寫法統一成 zh，不認得的值改回預設。
+// 設定檔沒有 lang 時是空字串（跟著系統語言）；舊版的 zh 與 zh_Hant 之類的寫法統一成 zh-TW，
+// 沒有語言包的語言改回空字串。
 func TestConfigLang(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "c.json")
-	for in, want := range map[string]string{`{}`: "en", `{"lang": "zh-TW"}`: "zh", `{"lang": "fr"}`: "en", `{"lang": "en"}`: "en"} {
+	for in, want := range map[string]string{`{}`: "", `{"lang": "zh"}`: "zh-TW", `{"lang": "zh_Hant"}`: "zh-TW",
+		`{"lang": "fr"}`: "", `{"lang": "en"}`: "en", `{"lang": "ja-JP"}`: "ja"} {
 		if err := os.WriteFile(path, []byte(in), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -260,14 +262,18 @@ func TestConfigLang(t *testing.T) {
 			t.Errorf("%s：lang = %q, %v，預期 %q", in, c.Lang, err, want)
 		}
 	}
-	if c := DefaultConfig(); c.Lang != "en" {
-		t.Errorf("預設語言 = %q，預期 en", c.Lang)
+	if c := DefaultConfig(); c.Lang != "" {
+		t.Errorf("預設語言 = %q，預期空字串（跟著系統）", c.Lang)
+	}
+	if got := (Config{Lang: "ja"}).UILang(); got != "ja" {
+		t.Errorf("UILang = %q，預期 ja", got)
 	}
 }
 
 // 清單列的說明：寬度改成「N px」，放不下時截斷；兩種語言都適用。
 func TestShortDesc(t *testing.T) {
-	for in, suffix := range map[string]string{"隨機顏色的直條紋（寬 4 像素）": " 4 px", "Randomly colored vertical stripes (1 px wide)": " 1 px"} {
+	for in, suffix := range map[string]string{"隨機顏色的直條紋（寬 4 像素）": " 4 px", "Randomly colored vertical stripes (1 px wide)": " 1 px",
+		"ランダムな色の縦縞（幅 4 px）": " 4 px"} {
 		got := shortDesc(in)
 		if !strings.HasSuffix(got, suffix) {
 			t.Errorf("shortDesc(%q) = %q，應以 %q 結尾", in, got, suffix)

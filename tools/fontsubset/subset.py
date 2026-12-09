@@ -1,14 +1,17 @@
-"""產生內嵌在程式裡的中文字型子集（開發時使用，需要 fonttools）。
+"""產生內嵌在程式裡的字型子集（開發時使用，需要 fonttools）。
 
 用法（在專案根目錄執行；-P 避免從目前目錄載入模組，同時保留使用者安裝的 fonttools）：
-    python -P tools/fontsubset/subset.py <NotoSansTC-Regular.otf> internal/ui/NotoSansTC-Subset.otf
+    python -P tools/fontsubset/subset.py tc <NotoSansTC-Regular.otf> internal/ui/NotoSansTC-Subset.otf
+    python -P tools/fontsubset/subset.py jp <NotoSansJP-Regular.otf> internal/ui/NotoSansJP-Subset.otf
 
-來源字型：https://github.com/notofonts/noto-cjk 的 Sans/SubsetOTF/TC/NotoSansTC-Regular.otf
-（SIL Open Font License 1.1）。
+來源字型：https://github.com/notofonts/noto-cjk 的 Sans/SubsetOTF/TC/NotoSansTC-Regular.otf、
+Sans/SubsetOTF/JP/NotoSansJP-Regular.otf（SIL Open Font License 1.1）。
 
-收錄字元：ASCII、Big5 常用字（第一字面，約 5400 字）、中文標點、全形字元、介面用到的
-箭頭與符號，以及專案中所有 .go 檔案裡出現的非 ASCII 字元（例如不在常用字表的「癇」）。
-修改介面文字後，若 `go test ./internal/ui` 回報缺字，重新執行本程式即可。
+收錄字元：
+- tc（繁中與英文，也是其他語言的後備）：ASCII、Big5 常用字（第一字面，約 5400 字）、中文標點、
+  全形字元、介面用到的箭頭與符號、專案所有 .go 檔案與 en／zh-TW 語言包裡出現的非 ASCII 字元。
+- jp（日文介面用，字形是日文寫法）：ASCII、平假名、片假名、標點與符號，以及 ja 語言包裡的所有字元。
+修改介面文字或語言包後，若 `go test ./internal/ui` 回報缺字，重新執行本程式即可。
 """
 
 import pathlib
@@ -17,10 +20,21 @@ import sys
 from fontTools import subset
 
 
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+LOCALES = ROOT / "internal" / "i18n" / "locales"
+
+
 def source_chars(root):
     chars = set()
     for path in pathlib.Path(root).rglob("*.go"):
         chars.update(c for c in path.read_text(encoding="utf-8") if ord(c) > 0x7F)
+    return chars
+
+
+def pack_chars(*names):
+    chars = set()
+    for name in names:
+        chars.update(c for c in (LOCALES / f"{name}.json").read_text(encoding="utf-8") if ord(c) > 0x7F)
     return chars
 
 
@@ -42,11 +56,16 @@ def ranges(*pairs):
 
 
 def main():
-    if len(sys.argv) != 3:
+    if len(sys.argv) != 4 or sys.argv[1] not in ("tc", "jp"):
         sys.exit(__doc__)
-    src, dst = sys.argv[1], sys.argv[2]
-    chars = set(big5_level1())
-    chars.update(source_chars(pathlib.Path(__file__).resolve().parents[2]))
+    kind, src, dst = sys.argv[1:]
+    if kind == "tc":
+        chars = set(big5_level1())
+        chars.update(source_chars(ROOT))
+        chars.update(pack_chars("en", "zh-TW"))
+    else:
+        chars = pack_chars("ja")
+        chars.update(ranges((0x3040, 0x309F), (0x30A0, 0x30FF)))  # 平假名、片假名
     chars.update(ranges(
         (0x0020, 0x007E),  # ASCII
         (0x00A0, 0x00FF),  # Latin-1（×、·、° 等）

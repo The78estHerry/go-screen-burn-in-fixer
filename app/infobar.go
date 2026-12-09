@@ -96,9 +96,9 @@ func (b *infoBar) draw(screen *ebiten.Image, lines ...string) {
 func infoBarLabel(v int) string {
 	switch v {
 	case InfoHidden:
-		return i18n.T("不顯示", "Off")
+		return i18n.T("info.off")
 	case InfoAlways:
-		return i18n.T("一直顯示", "Always")
+		return i18n.T("info.always")
 	}
 	return formatSeconds(v)
 }

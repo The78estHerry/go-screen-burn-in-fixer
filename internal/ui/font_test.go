@@ -1,10 +1,12 @@
 package ui
 
 import (
+	"encoding/json"
 	"go/ast"
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -66,5 +68,53 @@ func TestFontCoversSourceStrings(t *testing.T) {
 	}
 	for r, paths := range missing {
 		t.Errorf("字型缺少 %q（U+%04X），用於 %s", r, r, paths[0])
+	}
+}
+
+// TestFontCoversPacks 檢查內建語言包的字元都有字形：日文用 JP 子集，JP 沒有的再用 TC；其他語言用 TC。
+func TestFontCoversPacks(t *testing.T) {
+	tc, err := sfnt.Parse(fontData)
+	if err != nil {
+		t.Fatal(err)
+	}
+	jp, err := sfnt.Parse(fontDataJP)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf sfnt.Buffer
+	has := func(f *sfnt.Font, r rune) bool {
+		gi, err := f.GlyphIndex(&buf, r)
+		return err == nil && gi != 0
+	}
+	paths, err := filepath.Glob(filepath.Join("..", "i18n", "locales", "*.json"))
+	if err != nil || len(paths) == 0 {
+		t.Fatalf("找不到語言包：%v", err)
+	}
+	for _, path := range paths {
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var m map[string]string
+		if err := json.Unmarshal(b, &m); err != nil {
+			t.Fatal(err)
+		}
+		isJA := filepath.Base(path) == "ja.json"
+		seen := map[rune]bool{}
+		for k, v := range m {
+			for _, r := range v {
+				if r < 0x80 || unicode.IsControl(r) || unicode.IsSpace(r) || seen[r] {
+					continue
+				}
+				seen[r] = true
+				if isJA {
+					if !has(jp, r) {
+						t.Errorf("%s：日文字型缺少 %q（U+%04X），用於 %s", path, r, r, k)
+					}
+				} else if !has(tc, r) {
+					t.Errorf("%s：字型缺少 %q（U+%04X），用於 %s", path, r, r, k)
+				}
+			}
+		}
 	}
 }

@@ -11,17 +11,16 @@ import (
 // Resolution、Frame（已取模的影格編號）、Time，再加上 uniforms 回傳的參數。
 type shaderPattern struct {
 	name     string
-	desc     i18n.Text
 	shader   *gfx.Shader
 	uniforms func() map[string]any
 }
 
-func newShaderPattern(name string, desc i18n.Text, body string, uniforms func() map[string]any) *shaderPattern {
-	return &shaderPattern{name: name, desc: desc, shader: gfx.NewShader(name, body), uniforms: uniforms}
+func newShaderPattern(name string, body string, uniforms func() map[string]any) *shaderPattern {
+	return &shaderPattern{name: name, shader: gfx.NewShader(name, body), uniforms: uniforms}
 }
 
 func (p *shaderPattern) Name() string        { return p.name }
-func (p *shaderPattern) Description() string { return p.desc.String() }
+func (p *shaderPattern) Description() string { return i18n.T("pattern." + p.name) }
 
 func (p *shaderPattern) Draw(dst *ebiten.Image, st State) {
 	u := map[string]any{

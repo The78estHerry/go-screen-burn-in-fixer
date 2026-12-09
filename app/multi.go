@@ -74,7 +74,7 @@ func (a *App) startChildren(mode Mode, base program.Program, timer time.Duration
 	}
 	exe, err := os.Executable()
 	if err != nil {
-		log.Printf("無法啟動其他螢幕的播放: %v", err)
+		log.Print(i18n.T("log.cannot_start_playback_on_the_other", "err", err))
 		return
 	}
 	h := &hub{msgs: make(chan childMsg, 64), lastSync: time.Now()}
@@ -86,19 +86,19 @@ func (a *App) startChildren(mode Mode, base program.Program, timer time.Duration
 		c.cmd = exec.Command(exe, a.childArgs(mode, m, base, timer)...)
 		c.stdin, err = c.cmd.StdinPipe()
 		if err != nil {
-			log.Printf("螢幕 %d：%v", m+1, err)
+			log.Print(i18n.T("log.monitor", "n", m+1, "err", err))
 			continue
 		}
 		stdout, err := c.cmd.StdoutPipe()
 		if err != nil {
-			log.Printf("螢幕 %d：%v", m+1, err)
+			log.Print(i18n.T("log.monitor", "n", m+1, "err", err))
 			continue
 		}
 		if err := c.cmd.Start(); err != nil {
-			log.Printf("螢幕 %d：無法啟動子程式: %v", m+1, err)
+			log.Print(i18n.T("log.monitor_cannot_start_child_process", "n", m+1, "err", err))
 			continue
 		}
-		log.Printf("螢幕 %d：子程式 pid %d", m+1, c.cmd.Process.Pid)
+		log.Print(i18n.T("log.monitor_child_process_pid", "n", m+1, "pid", c.cmd.Process.Pid))
 		go func() {
 			sc := bufio.NewScanner(stdout)
 			sc.Buffer(nil, 1<<20)
@@ -116,7 +116,7 @@ func (a *App) startChildren(mode Mode, base program.Program, timer time.Duration
 // childArgs 回傳子程式的參數：播放內容全部以參數傳入，不依賴設定檔（帶參數執行時設定檔可能與這次不同）。
 func (a *App) childArgs(mode Mode, monitor int, base program.Program, timer time.Duration) []string {
 	args := []string{"-child", string(mode), "-monitor", strconv.Itoa(monitor + 1),
-		"-screensaver", a.cfg.Screensaver, "-info-bar", strconv.Itoa(a.cfg.InfoBar), "-lang", string(i18n.Current())}
+		"-screensaver", a.cfg.Screensaver, "-info-bar", strconv.Itoa(a.cfg.InfoBar), "-lang", i18n.Current()}
 	if a.opts.Windowed {
 		args = append(args, "-windowed")
 	}

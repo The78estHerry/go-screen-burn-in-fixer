@@ -66,7 +66,7 @@ type SegmentConfig struct {
 
 // Config 是使用者設定，存在 exe 旁邊的 go-screen-burn-in-fixer.json。
 type Config struct {
-	Lang         string          `json:"lang"` // 介面語言：en（預設）或 zh
+	Lang         string          `json:"lang"` // 介面語言（en、zh-TW、ja 或外掛語言）；空字串代表跟著系統語言
 	Mode         Mode            `json:"mode"`
 	Monitors     []int           `json:"monitors"` // 要播放的螢幕（從 0 開始，依選單中的順序）
 	Segments     []SegmentConfig `json:"segments"`
@@ -126,7 +126,6 @@ const DefaultCheckSeconds = 10
 // 檢查項目全部自動 10 秒；資訊列顯示 5 秒。
 func DefaultConfig() Config {
 	c := Config{
-		Lang:         string(i18n.Default),
 		Mode:         ModeBurnIn,
 		Monitors:     []int{0},
 		TimerSeconds: 50 * 60,
@@ -171,6 +170,17 @@ func ConfigPath() string {
 	return filepath.Join(filepath.Dir(exe), name)
 }
 
+// LangDir 回傳外掛語言包的資料夾：設定檔旁邊的 lang/（放進 <語言>.json 就能新增語言）。
+func LangDir() string { return filepath.Join(filepath.Dir(ConfigPath()), "lang") }
+
+// UILang 回傳設定要用的介面語言：設定檔沒有指定時跟著系統語言。
+func (c Config) UILang() string {
+	if c.Lang != "" {
+		return c.Lang
+	}
+	return i18n.System()
+}
+
 // LoadConfig 讀取設定檔；檔案不存在或格式錯誤時回傳預設設定。
 // 回傳的設定一定經過 normalize，可以直接使用。
 func LoadConfig(path string) (Config, error) {
@@ -201,8 +211,9 @@ func (c Config) Save(path string) error {
 // normalize 修正無效的值，並補上新版本新增、舊設定檔沒有的圖樣。
 func (c *Config) normalize() {
 	def := DefaultConfig()
-	l, _ := i18n.Parse(c.Lang)
-	c.Lang = string(l)
+	if c.Lang != "" { // 舊版的 "zh" 轉成 zh-TW；語言包已經不在時改回跟著系統
+		c.Lang, _ = i18n.Parse(c.Lang)
+	}
 	if c.Mode != ModeBurnIn && c.Mode != ModeCheck && c.Mode != ModeScreensaver && c.Mode != ModeSpot {
 		c.Mode = def.Mode
 	}

@@ -1,7 +1,6 @@
 package app
 
 import (
-	"fmt"
 	"image/color"
 	"log"
 	"math"
@@ -100,13 +99,13 @@ func (s *checkScene) goTo(idx int) {
 // finish 結束檢查（完成或取消）：儲存標記後回到選單；帶參數執行時直接結束。
 func (s *checkScene) finish(a *App, cancelled bool) error {
 	if cancelled {
-		log.Printf("檢查已取消（第 %d/%d 階）", s.idx+1, len(s.seq))
+		log.Print(i18n.T("log.test_cancelled_step", "step", s.idx+1, "total", len(s.seq)))
 	} else {
-		log.Printf("檢查完成，共 %d 階", len(s.seq))
+		log.Print(i18n.T("log.test_finished_steps", "n", len(s.seq)))
 	}
 	if !a.opts.SkipMenu {
 		if err := a.cfg.Save(a.opts.ConfigPath); err != nil {
-			log.Printf("無法儲存設定: %v", err)
+			log.Print(i18n.T("log.cannot_save_settings", "err", err))
 		}
 	}
 	if a.opts.SkipMenu {
@@ -293,13 +292,13 @@ func nextLevel(levels []int, v, dir int) (int, bool) {
 func grayPosition(levels []int, v int) string {
 	for i, l := range levels {
 		if l == v {
-			return fmt.Sprintf(i18n.T("第 %d/%d 階", "step %d/%d"), i+1, len(levels))
+			return i18n.T("check.step_of", "step", i+1, "total", len(levels))
 		}
 		if l > v && i > 0 {
-			return fmt.Sprintf(i18n.T("第 %d–%d/%d 階之間", "between steps %d–%d/%d"), i, i+1, len(levels))
+			return i18n.T("check.between_steps", "from", i, "to", i+1, "total", len(levels))
 		}
 	}
-	return fmt.Sprintf(i18n.T("第 %d/%d 階", "step %d/%d"), len(levels), len(levels))
+	return i18n.T("check.step_of", "step", len(levels), "total", len(levels))
 }
 
 // toggleMark 在游標位置新增標記；點在既有標記上則移除它。
@@ -343,28 +342,25 @@ func (s *checkScene) Draw(a *App, screen *ebiten.Image) {
 	}
 
 	steps := st.Check.Steps()
-	line1 := fmt.Sprintf(i18n.T("%s（項目 %d/%d，第 %d/%d 階）", "%s (item %d/%d, step %d/%d)"), steps[st.Step], st.Index+1, st.Items, st.Step+1, len(steps))
+	line1 := i18n.T("check.item_step", "name", steps[st.Step], "item", st.Index+1, "items", st.Items, "step", st.Step+1, "steps", len(steps))
 	if isGray {
-		line1 = fmt.Sprintf(i18n.T("%s　項目 %d/%d，%s", "%s   item %d/%d, %s"), checks.GrayLabel(s.gray.value), st.Index+1, st.Items,
-			grayPosition(g.Levels(), s.gray.value))
+		line1 = i18n.T("check.gray_item_position", "gray", checks.GrayLabel(s.gray.value), "item", st.Index+1, "items", st.Items, "position", grayPosition(g.Levels(), s.gray.value))
 	}
 	if d := s.stepDuration(); d > 0 {
-		line1 += fmt.Sprintf(i18n.T("　剩餘 %s", "   %s left"), formatDuration(d-time.Since(s.stepStart)))
+		line1 += i18n.T("check.time_left", "time", formatDuration(d-time.Since(s.stepStart)))
 	} else {
-		line1 += i18n.T("　手動：按 Enter／空白鍵 繼續", "   manual: press Enter / Space to continue")
+		line1 += i18n.T("check.manual_press_enter_space_to_continue")
 	}
 	lines := []string{line1}
 	if sv, ok := st.Check.(checks.Statuser); ok {
 		lines = append(lines, sv.Status(st.Step, t))
 	}
-	keys := i18n.T("Enter／空白鍵 下一階　← 上一階　Esc 取消　點一下 標記／取消標記　C 清除標記　M 隱藏標記　H 資訊列　按住 S 顯示",
-		"Enter / Space next   ← previous   Esc cancel   click mark / unmark   C clear marks   M hide marks   H info bar   hold S show")
+	keys := i18n.T("check.enter_space_next_previous_esc_cancel")
 	if isGray {
-		keys = i18n.T("Enter／空白鍵 下一階　← 上一階　右鍵拖曳 調整灰階（切換成手動）　Esc 取消　點一下 標記　C 清除標記　M 隱藏標記　H 資訊列",
-			"Enter / Space next   ← previous   right-drag adjust gray (switches to manual)   Esc cancel   click mark   C clear marks   M hide marks   H info bar")
+		keys = i18n.T("check.enter_space_next_previous_right_drag")
 	}
 	lines = append(lines, st.Check.Hint(),
-		fmt.Sprintf(i18n.T("座標 (%d, %d)　標記 %d 個", "position (%d, %d)   %d marks"), s.lastCursor[0], s.lastCursor[1], len(a.marks())), keys)
+		i18n.T("check.position_marks", "x", s.lastCursor[0], "y", s.lastCursor[1], "marks", len(a.marks())), keys)
 	s.info.draw(screen, lines...)
 }
 

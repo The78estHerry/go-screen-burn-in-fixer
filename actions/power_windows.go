@@ -3,7 +3,6 @@
 package actions
 
 import (
-	"fmt"
 	"runtime"
 	"sync"
 	"unsafe"
@@ -62,7 +61,7 @@ func shutdown() error {
 		return err
 	}
 	if err := windows.ExitWindowsEx(ewxShutdown|ewxPowerOff, shtdnReasonMajorOther|shtdnReasonFlagPlanned); err != nil {
-		return fmt.Errorf(i18n.T("關機失敗: %w", "shutdown failed: %w"), err)
+		return i18n.Errorf("power.shutdown_failed", "err", err)
 	}
 	return nil
 }
@@ -70,18 +69,18 @@ func shutdown() error {
 func enableShutdownPrivilege() error {
 	var token windows.Token
 	if err := windows.OpenProcessToken(windows.CurrentProcess(), windows.TOKEN_ADJUST_PRIVILEGES|windows.TOKEN_QUERY, &token); err != nil {
-		return fmt.Errorf(i18n.T("無法開啟程序權杖: %w", "cannot open process token: %w"), err)
+		return i18n.Errorf("power.cannot_open_process_token", "err", err)
 	}
 	defer token.Close()
 	var id windows.LUID
 	name, _ := windows.UTF16PtrFromString("SeShutdownPrivilege")
 	if err := windows.LookupPrivilegeValue(nil, name, &id); err != nil {
-		return fmt.Errorf(i18n.T("無法查詢關機權限: %w", "cannot look up shutdown privilege: %w"), err)
+		return i18n.Errorf("power.cannot_look_up_shutdown_privilege", "err", err)
 	}
 	tp := windows.Tokenprivileges{PrivilegeCount: 1}
 	tp.Privileges[0] = windows.LUIDAndAttributes{Luid: id, Attributes: windows.SE_PRIVILEGE_ENABLED}
 	if err := windows.AdjustTokenPrivileges(token, false, &tp, uint32(unsafe.Sizeof(tp)), nil, nil); err != nil {
-		return fmt.Errorf(i18n.T("無法取得關機權限: %w", "cannot get shutdown privilege: %w"), err)
+		return i18n.Errorf("power.cannot_get_shutdown_privilege", "err", err)
 	}
 	return nil
 }
@@ -89,7 +88,7 @@ func enableShutdownPrivilege() error {
 func sleep() error {
 	// SetSuspendState(bHibernate=FALSE, bForce=FALSE, bWakeupEventsDisabled=FALSE)
 	if r, _, err := procSetSuspendState.Call(0, 0, 0); r == 0 {
-		return fmt.Errorf(i18n.T("進入睡眠失敗: %w", "sleep failed: %w"), err)
+		return i18n.Errorf("power.sleep_failed", "err", err)
 	}
 	return nil
 }

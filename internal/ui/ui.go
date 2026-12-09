@@ -1,7 +1,8 @@
 // Package ui 提供介面共用的字型、顏色與繪圖輔助函式。
 //
-// 字型：Noto Sans TC 子集（SIL Open Font License 1.1，見 NotoSansTC-LICENSE.txt），
-// 由 tools/fontsubset/subset.py 產生，收錄 Big5 常用字與介面用到的符號。
+// 字型：Noto Sans TC、Noto Sans JP 子集（SIL Open Font License 1.1，見 NotoSansTC-LICENSE.txt），
+// 由 tools/fontsubset/subset.py 產生。TC 收錄 Big5 常用字與介面用到的符號；JP 收錄日文語言包用到的字，
+// 介面是日文時優先使用（漢字用日文字形），缺的字再用 TC 補上。
 package ui
 
 import (
@@ -9,6 +10,7 @@ import (
 	_ "embed"
 	"image/color"
 
+	"github.com/The78estHerry/go-screen-burn-in-fixer/internal/i18n"
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
@@ -17,13 +19,21 @@ import (
 //go:embed NotoSansTC-Subset.otf
 var fontData []byte
 
-var fontSource = func() *text.GoTextFaceSource {
-	s, err := text.NewGoTextFaceSource(bytes.NewReader(fontData))
+//go:embed NotoSansJP-Subset.otf
+var fontDataJP []byte
+
+var (
+	fontSource   = newSource(fontData)
+	fontSourceJP = newSource(fontDataJP)
+)
+
+func newSource(b []byte) *text.GoTextFaceSource {
+	s, err := text.NewGoTextFaceSource(bytes.NewReader(b))
 	if err != nil {
 		panic(err)
 	}
 	return s
-}()
+}
 
 // 介面顏色。
 var (
@@ -49,8 +59,16 @@ const (
 )
 
 // Face 回傳指定大小（像素）的字型。
-func Face(size float64) *text.GoTextFace {
-	return &text.GoTextFace{Source: fontSource, Size: size}
+func Face(size float64) text.Face {
+	tc := &text.GoTextFace{Source: fontSource, Size: size}
+	if i18n.Current() != i18n.JA {
+		return tc
+	}
+	f, err := text.NewMultiFace(&text.GoTextFace{Source: fontSourceJP, Size: size}, tc)
+	if err != nil {
+		return tc
+	}
+	return f
 }
 
 // Measure 回傳文字的寬與高。

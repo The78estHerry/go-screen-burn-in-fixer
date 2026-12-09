@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image/color"
 	"log"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -78,14 +79,14 @@ func (m *menuScene) items(a *App) []item {
 		items = append(items, m.burnInItems(cfg)...)
 	}
 
-	label := i18n.T("開始播放　Enter", "Start　Enter")
+	label := i18n.T("menu.start_enter")
 	if cfg.Mode == ModeCheck {
-		label = i18n.T("開始檢查　Enter", "Start test　Enter")
+		label = i18n.T("menu.start_test_enter")
 	}
 	m.startIdx = len(items)
 	items = append(items,
 		button(ui.Rect{X: 620, Y: 672, W: 190, H: 36}, label, true, func() { m.start(a) }, false),
-		button(ui.Rect{X: 830, Y: 672, W: 130, H: 36}, i18n.T("結束　Esc", "Quit　Esc"), false, func() { m.quit = true }, false),
+		button(ui.Rect{X: 830, Y: 672, W: 130, H: 36}, i18n.T("menu.quit_esc"), false, func() { m.quit = true }, false),
 	)
 	return items
 }
@@ -94,7 +95,7 @@ func (m *menuScene) modeRow(cfg *Config) item {
 	modes := []struct {
 		mode  Mode
 		label string
-	}{{ModeBurnIn, i18n.T("Burn-In 修復", "Burn-in repair")}, {ModeSpot, i18n.T("局部修復", "Spot repair")}, {ModeCheck, i18n.T("檢查畫面", "Test screens")}, {ModeScreensaver, i18n.T("只播螢幕保護", "Screensaver only")}}
+	}{{ModeBurnIn, i18n.T("menu.burn_in_repair")}, {ModeSpot, i18n.T("menu.spot_repair")}, {ModeCheck, i18n.T("menu.test_screens")}, {ModeScreensaver, i18n.T("menu.screensaver_only")}}
 	var clicks []clickArea
 	var draws []func(*painter)
 	x := colValue
@@ -116,7 +117,7 @@ func (m *menuScene) modeRow(cfg *Config) item {
 	return item{
 		row: ui.Rect{X: 20, Y: 74, W: 960, H: 34}, left: cycle(-1), right: cycle(1), clicks: clicks,
 		draw: func(p *painter, _, _ bool) {
-			p.text(i18n.T("模式", "Mode"), colLabel, 80, 17, ui.ColorDim, ui.Left)
+			p.text(i18n.T("menu.mode"), colLabel, 80, 17, ui.ColorDim, ui.Left)
 			for _, d := range draws {
 				d(p)
 			}
@@ -127,37 +128,36 @@ func (m *menuScene) modeRow(cfg *Config) item {
 // langRow：選單右上角的語言切換。鍵盤 ↑ 移到最上面後 ←→ 切換。
 func (m *menuScene) langRow(cfg *Config) item { return langSwitch(cfg, m.cancelEdit) }
 
-// langSwitch：右上角的語言切換「English | 中文」，選單與警告畫面共用。點一下切換，
-// 切換後畫面上所有文字立刻改變（文字都在繪製時才決定），選擇存在 cfg.Lang。
-// before 在切換前呼叫（選單用來放棄正在輸入的數值），可以是 nil。
+// langSwitch：右上角的語言切換「English | 中文 | 日本語 …」（內建語言加上外掛語言包），選單與警告畫面共用。
+// 點一下切換，切換後畫面上所有文字立刻改變（文字都在繪製時才決定），選擇存在 cfg.Lang。
+// 鍵盤 ←→ 切換到前一個／下一個語言。before 在切換前呼叫（選單用來放棄正在輸入的數值），可以是 nil。
 func langSwitch(cfg *Config, before func()) item {
 	const y = 28.0
-	langs := []struct {
-		lang  i18n.Lang
-		label string
-	}{{i18n.EN, "English"}, {i18n.ZH, "中文"}}
+	langs := i18n.Languages()
+	labels := make([]string, len(langs))
+	for i, l := range langs {
+		labels[i] = i18n.Name(l)
+	}
 	sep := "  |  "
 	sepW, _ := ui.Measure(sep, 17)
 	widths := make([]float64, len(langs))
 	total := sepW * float64(len(langs)-1)
-	for i, l := range langs {
-		widths[i], _ = ui.Measure(l.label, 17)
+	for i := range langs {
+		widths[i], _ = ui.Measure(labels[i], 17)
 		total += widths[i]
 	}
-	set := func(l i18n.Lang) func() {
+	set := func(l string) func() {
 		return func() {
 			if before != nil {
 				before()
 			}
-			i18n.Set(l)
-			cfg.Lang = string(l)
+			cfg.Lang = i18n.Set(l)
 		}
 	}
-	toggle := func() {
-		if i18n.Current() == i18n.EN {
-			set(i18n.ZH)()
-		} else {
-			set(i18n.EN)()
+	cycle := func(dir int) func() {
+		return func() {
+			cur := slices.Index(langs, i18n.Current())
+			set(langs[(cur+dir+len(langs))%len(langs)])()
 		}
 	}
 	x0 := 960 - total
@@ -166,19 +166,19 @@ func langSwitch(cfg *Config, before func()) item {
 	x := x0
 	for i, l := range langs {
 		xs[i] = x
-		clicks = append(clicks, clickArea{ui.Rect{X: x - 6, Y: y - 6, W: widths[i] + 12, H: 30}, set(l.lang)})
+		clicks = append(clicks, clickArea{ui.Rect{X: x - 6, Y: y - 6, W: widths[i] + 12, H: 30}, set(l)})
 		x += widths[i] + sepW
 	}
 	return item{
-		row: ui.Rect{X: x0 - 12, Y: y - 8, W: total + 24, H: 34}, left: toggle, right: toggle, activate: toggle, clicks: clicks,
+		row: ui.Rect{X: x0 - 12, Y: y - 8, W: total + 24, H: 34}, left: cycle(-1), right: cycle(1), activate: cycle(1), clicks: clicks,
 		draw: func(p *painter, focused, _ bool) {
 			for i, l := range langs {
 				clr := ui.ColorDim
-				if l.lang == i18n.Current() {
+				if l == i18n.Current() {
 					clr = ui.ColorText
 					p.fill(ui.Rect{X: xs[i], Y: y + 25, W: widths[i], H: 2}, ui.ColorAccent)
 				}
-				p.text(l.label, xs[i], y, 17, clr, ui.Left)
+				p.text(labels[i], xs[i], y, 17, clr, ui.Left)
 				if i < len(langs)-1 {
 					p.text(sep, xs[i]+widths[i], y, 17, ui.ColorBorder, ui.Left)
 				}
@@ -190,15 +190,15 @@ func langSwitch(cfg *Config, before func()) item {
 // secondsColLeft 是清單上方「每段秒數」標題的左邊界：同一列左側的元件不能超過這裡。
 const secondsColLeft = secondsX + 75 - 36
 
-// fieldLabelW 是灰階全畫面「最暗／最亮／階數」標籤的寬度（取兩種語言中較寬的，切換語言時位置不變）。
-var fieldLabelW = func() float64 {
+// fieldLabelW 回傳灰階全畫面「最暗／最亮／階數」標籤中最寬的寬度（三個欄位對齊）。
+func fieldLabelW() float64 {
 	w := 0.0
-	for _, s := range []string{"最暗", "最亮", "階數", "Min", "Max", "Steps"} {
-		lw, _ := ui.Measure(s, 15)
+	for _, k := range []string{"menu.gray_field.min", "menu.gray_field.max", "menu.gray_field.steps"} {
+		lw, _ := ui.Measure(i18n.T(k), 15)
 		w = max(w, lw)
 	}
 	return w
-}()
+}
 
 func (m *menuScene) setMode(cfg *Config, mode Mode) {
 	if cfg.Mode != mode {
@@ -215,12 +215,12 @@ func (m *menuScene) monitorRow(a *App) item {
 	const y = 122.0
 	row := ui.Rect{X: 20, Y: 116, W: 960, H: 34}
 	if len(a.monitors) <= 1 {
-		label := i18n.T("（找不到螢幕）", "(no monitor found)")
+		label := i18n.T("menu.no_monitor_found")
 		if len(a.monitors) == 1 {
 			label = a.monitors[0].label()
 		}
 		return item{row: row, draw: func(p *painter, _, _ bool) {
-			p.text(i18n.T("螢幕", "Monitors"), colLabel, y, 17, ui.ColorDim, ui.Left)
+			p.text(i18n.T("menu.monitors"), colLabel, y, 17, ui.ColorDim, ui.Left)
 			p.text(label, colValue, y, 17, ui.ColorText, ui.Left)
 		}}
 	}
@@ -268,7 +268,7 @@ func (m *menuScene) monitorRow(a *App) item {
 		row: row, left: move(-1), right: move(1), clicks: clicks,
 		activate: func() { toggle(m.monCursor)() },
 		draw: func(p *painter, focused, _ bool) {
-			p.text(i18n.T("螢幕", "Monitors"), colLabel, y, 17, ui.ColorDim, ui.Left)
+			p.text(i18n.T("menu.monitors"), colLabel, y, 17, ui.ColorDim, ui.Left)
 			for _, d := range draws {
 				d(p, focused)
 			}
@@ -321,8 +321,8 @@ func listRow(i int, name string, desc func() string, enabled *bool, seconds func
 // listHeader 繪製清單標題與「全選 / 全不選」按鈕。
 func listButtons(setAll func(bool) func(), disabled bool) []item {
 	return []item{
-		button(ui.Rect{X: previewX, Y: 470, W: 150, H: 34}, i18n.T("全選", "Select all"), false, setAll(true), disabled),
-		button(ui.Rect{X: previewX + 170, Y: 470, W: 150, H: 34}, i18n.T("全不選", "Select none"), false, setAll(false), disabled),
+		button(ui.Rect{X: previewX, Y: 470, W: 150, H: 34}, i18n.T("menu.select_all"), false, setAll(true), disabled),
+		button(ui.Rect{X: previewX + 170, Y: 470, W: 150, H: 34}, i18n.T("menu.select_none"), false, setAll(false), disabled),
 	}
 }
 
@@ -336,12 +336,12 @@ func (m *menuScene) burnInItems(cfg *Config) []item {
 	{
 		const y = 178.0
 		// 位置依文字寬度計算（英文比中文寬）；中文維持原本的位置。
-		hdrW, _ := ui.Measure(i18n.T("圖樣", "Patterns"), 17)
+		hdrW, _ := ui.Measure(i18n.T("menu.patterns"), 17)
 		x0 := max(95, colLabel+hdrW+14)
-		seqLabel, shLabel, sliceLabel := i18n.T("依序", "In order"), i18n.T("洗牌", "Shuffle"), i18n.T("每段", "Slice")
+		seqLabel, shLabel, sliceLabel := i18n.T("menu.in_order"), i18n.T("menu.shuffle"), i18n.T("menu.slice")
 		seqC, seqW, seqD := radio(x0, y, seqLabel, func() bool { return !cfg.Shuffle }, func() { cfg.Shuffle = false }, saverOnly)
 		shX := x0 + seqW
-		if i18n.Current() == i18n.EN {
+		if i18n.Current() != i18n.ZH {
 			shX -= 14 // 英文較寬：縮小兩個選項之間的距離
 		}
 		shC, _, shD := radio(shX, y, shLabel, func() bool { return cfg.Shuffle }, func() { cfg.Shuffle = true }, saverOnly)
@@ -427,13 +427,13 @@ func (m *menuScene) bottomItems(cfg *Config, timer *int, disabled bool) []item {
 						*timer = min(n, MaxTimerSeconds)
 					}
 				},
-				hint: fmt.Sprintf(i18n.T("可直接輸入：90（分鐘）、10s（秒）、3m（分鐘）、3h（小時）、2:30（時:分）、1m30s，最長 %d 小時", "Type a value: 90 (minutes), 10s (seconds), 3m (minutes), 3h (hours), 2:30 (h:mm), 1m30s; up to %d hours"), MaxTimerSeconds/3600),
+				hint: i18n.T("menu.type_a_value_90_minutes_10s", "hours", MaxTimerSeconds/3600),
 			},
 			draw: func(p *painter, focused, _ bool) {
-				p.text(i18n.T("播放時間", "Play time"), colLabel, y, 17, dimColor(disabled), ui.Left)
+				p.text(i18n.T("menu.play_time"), colLabel, y, 17, dimColor(disabled), ui.Left)
 				d(p)
 				if focused {
-					p.text(i18n.T("可直接輸入", "type a value"), colValue+210, y+3, 13, ui.ColorDim, ui.Left)
+					p.text(i18n.T("menu.type_a_value"), colValue+210, y+3, 13, ui.ColorDim, ui.Left)
 				}
 			},
 		})
@@ -464,7 +464,7 @@ func (m *menuScene) bottomItems(cfg *Config, timer *int, disabled bool) []item {
 		items = append(items, item{
 			row: ui.Rect{X: 20, Y: y - 6, W: 960, H: 34}, left: cycle(-1), right: cycle(1), clicks: clicks, disabled: disabled,
 			draw: func(p *painter, _, _ bool) {
-				p.text(i18n.T("時間到後", "When done"), colLabel, y, 17, dimColor(disabled), ui.Left)
+				p.text(i18n.T("menu.when_done"), colLabel, y, 17, dimColor(disabled), ui.Left)
 				for _, d := range draws {
 					d(p)
 				}
@@ -500,7 +500,7 @@ func (m *menuScene) bottomItems(cfg *Config, timer *int, disabled bool) []item {
 			row: ui.Rect{X: 20, Y: y - 6, W: 430, H: 34}, left: cycleSaver(-1), right: cycleSaver(1), clicks: clicks,
 			preview: previewSaver,
 			draw: func(p *painter, _, _ bool) {
-				p.text(i18n.T("螢幕保護", "Screensaver"), colLabel, y, 17, ui.ColorDim, ui.Left)
+				p.text(i18n.T("menu.screensaver_row"), colLabel, y, 17, ui.ColorDim, ui.Left)
 				d(p)
 			},
 		})
@@ -514,15 +514,15 @@ func (m *menuScene) bottomItems(cfg *Config, timer *int, disabled bool) []item {
 		}
 		exitClicks, exitDraw := selector(previewX, y, 200, func() string {
 			if cfg.SaverExit == SaverExitQuit {
-				return i18n.T("關閉程式", "Quit")
+				return i18n.T("action.quit")
 			}
-			return i18n.T("回到選單", "Back to menu")
+			return i18n.T("menu.back_to_menu")
 		}, toggleExit, toggleExit, false)
 		items = append(items, item{
 			row: ui.Rect{X: 460, Y: y - 6, W: 520, H: 34}, left: toggleExit, right: toggleExit, clicks: exitClicks,
 			preview: previewSaver,
 			draw: func(p *painter, _, _ bool) {
-				p.text(i18n.T("結束螢幕保護後", "After screensaver"), colRight, y, 17, ui.ColorDim, ui.Left)
+				p.text(i18n.T("menu.after_screensaver"), colRight, y, 17, ui.ColorDim, ui.Left)
 				exitDraw(p)
 			},
 		})
@@ -533,7 +533,7 @@ func (m *menuScene) bottomItems(cfg *Config, timer *int, disabled bool) []item {
 // shuffleSliceLabel 回傳洗牌每段長度的說明。
 func shuffleSliceLabel(sec int) string {
 	if sec == program.RandomSlice {
-		return fmt.Sprintf(i18n.T("%d–%d 秒", "%d–%d s"), int(program.MinRandomSlice.Seconds()), int(program.MaxRandomSlice.Seconds()))
+		return i18n.T("menu.random_slice_range", "min", int(program.MinRandomSlice.Seconds()), "max", int(program.MaxRandomSlice.Seconds()))
 	}
 	return formatSeconds(sec)
 }
@@ -546,7 +546,7 @@ func infoBarRow(cfg *Config, y float64, disabled bool) item {
 	return item{
 		row: ui.Rect{X: 460, Y: y - 6, W: 520, H: 34}, left: dec, right: inc, clicks: clicks, disabled: disabled,
 		draw: func(p *painter, _, _ bool) {
-			p.text(i18n.T("資訊列", "Info bar"), colRight, y, 17, dimColor(disabled), ui.Left)
+			p.text(i18n.T("menu.info_bar"), colRight, y, 17, dimColor(disabled), ui.Left)
 			d(p)
 		},
 	}
@@ -612,8 +612,8 @@ func (m *menuScene) checkItems(cfg *Config) []item {
 				}
 			}
 		}
-		autoC, autoW, autoD := radio(250, 178, fmt.Sprintf(i18n.T("自動 %d 秒", "Auto %d s"), DefaultCheckSeconds), func() bool { return allIs(DefaultCheckSeconds) }, setAll(DefaultCheckSeconds), false)
-		manLabel := i18n.T("手動", "Manual")
+		autoC, autoW, autoD := radio(250, 178, i18n.T("menu.auto_s", "s", DefaultCheckSeconds), func() bool { return allIs(DefaultCheckSeconds) }, setAll(DefaultCheckSeconds), false)
+		manLabel := i18n.T("menu.manual")
 		manC, _, manD := radio(250+autoW+12, 178, manLabel, func() bool { return allIs(Manual) }, setAll(Manual), false)
 		manW, _ := ui.Measure(manLabel, 17)
 		toggle := func() {
@@ -626,7 +626,7 @@ func (m *menuScene) checkItems(cfg *Config) []item {
 		items = append(items, item{
 			row: ui.Rect{X: 168, Y: 172, W: max(290, 250+autoW+12+24+manW+8-168), H: 32}, left: toggle, right: toggle, clicks: []clickArea{autoC, manC},
 			draw: func(p *painter, _, _ bool) {
-				p.text(i18n.T("全部設為", "Set all"), 180, 178, 15, ui.ColorDim, ui.Left)
+				p.text(i18n.T("menu.set_all"), 180, 178, 15, ui.ColorDim, ui.Left)
 				autoD(p)
 				manD(p)
 			},
@@ -646,9 +646,9 @@ func (m *menuScene) checkItems(cfg *Config) []item {
 		desc := func() string { return shortDesc(ck.Description()) }
 		switch ck.(type) {
 		case *checks.GraySteps:
-			desc = func() string { return fmt.Sprintf(i18n.T("灰階分階 %d 階", "%d gray steps"), cfg.GrayLevels) }
+			desc = func() string { return i18n.T("menu.gray_steps_count", "n", cfg.GrayLevels) }
 		case *checks.GrayField:
-			desc = func() string { return fmt.Sprintf(i18n.T("灰階 %d–%d", "Gray %d–%d"), cfg.GrayMin, cfg.GrayMax) }
+			desc = func() string { return i18n.T("menu.gray_range", "min", cfg.GrayMin, "max", cfg.GrayMax) }
 		}
 		items = append(items, listRow(i, it.Check, desc, &it.Enabled,
 			func() string { return checkSecondsLabel(it.Seconds, cfg.stepCount(ck)) },
@@ -671,9 +671,9 @@ func (m *menuScene) checkItems(cfg *Config) []item {
 		inc := func() { m.commitEdit(); cfg.GrayLevels = stepLevels(cfg.GrayLevels, 1) }
 		value := func() string {
 			if m.editKey == "levels" {
-				return m.editing + i18n.T("▏ 階", "▏ steps")
+				return m.editing + i18n.T("menu.steps_editing")
 			}
-			return fmt.Sprintf(i18n.T("%d 階", "%d steps"), cfg.GrayLevels)
+			return i18n.T("menu.steps_count", "n", cfg.GrayLevels)
 		}
 		clicks, d := selector(colValue, y, 200, value, dec, inc, false)
 		var preview func(*ebiten.Image, int)
@@ -690,13 +690,13 @@ func (m *menuScene) checkItems(cfg *Config) []item {
 						cfg.GrayLevels = checks.ClampGrayLevels(n)
 					}
 				},
-				hint: fmt.Sprintf(i18n.T("灰階分階可直接輸入 %d–%d；Enter 確定", "Gray steps: type %d–%d, Enter to confirm"), checks.MinGrayLevels, checks.MaxGrayLevels),
+				hint: i18n.T("menu.gray_steps_type_enter_to_confirm", "min", checks.MinGrayLevels, "max", checks.MaxGrayLevels),
 			},
 			draw: func(p *painter, focused, _ bool) {
-				p.text(i18n.T("灰階分階", "Gray steps"), colLabel, y, 17, ui.ColorDim, ui.Left)
+				p.text(i18n.T("menu.gray_steps"), colLabel, y, 17, ui.ColorDim, ui.Left)
 				d(p)
 				if focused {
-					p.text(fmt.Sprintf(i18n.T("可直接輸入 %d–%d", "type %d–%d"), checks.MinGrayLevels, checks.MaxGrayLevels), colValue+210, y+3, 13, ui.ColorDim, ui.Left)
+					p.text(i18n.T("menu.type_range", "min", checks.MinGrayLevels, "max", checks.MaxGrayLevels), colValue+210, y+3, 13, ui.ColorDim, ui.Left)
 				}
 			},
 		})
@@ -708,10 +708,10 @@ func (m *menuScene) checkItems(cfg *Config) []item {
 	// 標記
 	{
 		y := rowBottom3
-		items = append(items, button(ui.Rect{X: colValue + 170, Y: y - 6, W: 150, H: 32}, i18n.T("清除全部標記", "Clear all marks"), false, func() { cfg.ClearMarks() }, cfg.MarkCount() == 0))
+		items = append(items, button(ui.Rect{X: colValue + 170, Y: y - 6, W: 150, H: 32}, i18n.T("menu.clear_all_marks"), false, func() { cfg.ClearMarks() }, cfg.MarkCount() == 0))
 		items[len(items)-1].draw = wrapDraw(items[len(items)-1].draw, func(p *painter) {
-			p.text(i18n.T("標記", "Marks"), colLabel, y, 17, ui.ColorDim, ui.Left)
-			p.text(fmt.Sprintf(i18n.T("已有 %d 個", "%d saved"), cfg.MarkCount()), colValue, y, 17, ui.ColorText, ui.Left)
+			p.text(i18n.T("menu.marks"), colLabel, y, 17, ui.ColorDim, ui.Left)
+			p.text(i18n.T("menu.marks_saved", "n", cfg.MarkCount()), colValue, y, 17, ui.ColorText, ui.Left)
 		})
 	}
 	return items
@@ -734,7 +734,7 @@ func (m *menuScene) grayFieldItems(cfg *Config) []item {
 			}
 			return strconv.Itoa(get())
 		}
-		lw := fieldLabelW
+		lw := fieldLabelW()
 		clicks, d := selector(x+lw+8, y, w, value, dec, inc, false)
 		return item{
 			row: ui.Rect{X: x - 8, Y: y - 6, W: lw + w + 22, H: 34}, left: dec, right: inc, clicks: clicks, preview: preview,
@@ -746,7 +746,7 @@ func (m *menuScene) grayFieldItems(cfg *Config) []item {
 						apply(min(max(n, lo), hi))
 					}
 				},
-				hint: fmt.Sprintf(i18n.T("灰階全畫面的%s可直接輸入 %d–%d；Enter 確定", "Full-screen gray %s: type %d–%d, Enter to confirm"), label.String(), lo, hi),
+				hint: i18n.T("menu.full_screen_gray_type_enter_to", "field", label.String(), "min", lo, "max", hi),
 			},
 			draw: func(p *painter, _, _ bool) {
 				p.text(label.String(), x, y+2, 15, ui.ColorDim, ui.Left)
@@ -758,17 +758,17 @@ func (m *menuScene) grayFieldItems(cfg *Config) []item {
 	setMin := func(v int) { cfg.GrayMin, cfg.GrayMax = v, max(cfg.GrayMax, v) }
 	setMax := func(v int) { cfg.GrayMax, cfg.GrayMin = v, min(cfg.GrayMin, v) }
 	items := []item{
-		field("gmin", i18n.Text{ZH: "最暗", EN: "Min"}, colValue, 96, func() int { return cfg.GrayMin }, setMin, 0, 255,
+		field("gmin", i18n.Text("menu.gray_field.min"), colValue, 96, func() int { return cfg.GrayMin }, setMin, 0, 255,
 			grayValuePreview(func() int { return cfg.GrayMin })),
-		field("gmax", i18n.Text{ZH: "最亮", EN: "Max"}, colValue+150, 96, func() int { return cfg.GrayMax }, setMax, 0, 255,
+		field("gmax", i18n.Text("menu.gray_field.max"), colValue+150, 96, func() int { return cfg.GrayMax }, setMax, 0, 255,
 			grayValuePreview(func() int { return cfg.GrayMax })),
-		field("gn", i18n.Text{ZH: "階數", EN: "Steps"}, colValue+300, 86, func() int { return cfg.GrayFieldN }, func(v int) { cfg.GrayFieldN = v },
+		field("gn", i18n.Text("menu.gray_field.steps"), colValue+300, 86, func() int { return cfg.GrayFieldN }, func(v int) { cfg.GrayFieldN = v },
 			checks.MinGrayFieldSteps, checks.MaxGrayFieldSteps, grayLevelsPreview(cfg)),
 	}
 	items[0].draw = wrapDraw(items[0].draw, func(p *painter) {
-		p.text(i18n.T("灰階全畫面", "Gray field"), colLabel, y, 17, ui.ColorDim, ui.Left)
+		p.text(i18n.T("menu.gray_field"), colLabel, y, 17, ui.ColorDim, ui.Left)
 		g := checks.GrayField{Min: cfg.GrayMin, Max: cfg.GrayMax, N: cfg.GrayFieldN}
-		p.text(fmt.Sprintf(i18n.T("階（實際 %d 階）　%.1f%%–%.1f%%", "(actual %d)   %.1f%%–%.1f%%"), len(g.Levels()), float64(cfg.GrayMin)*100/255, float64(cfg.GrayMax)*100/255),
+		p.text(i18n.T("menu.gray_field_actual", "n", len(g.Levels()), "from", fmt.Sprintf("%.1f", float64(cfg.GrayMin)*100/255), "to", fmt.Sprintf("%.1f", float64(cfg.GrayMax)*100/255)),
 			colValue+300+40+86+8, y+3, 14, ui.ColorDim, ui.Left)
 	})
 	return items
@@ -783,10 +783,10 @@ func wrapDraw(f func(*painter, bool, bool), extra func(*painter)) func(*painter,
 
 func checkSecondsLabel(sec, steps int) string {
 	if sec == Manual {
-		return i18n.T("手動", "Manual")
+		return i18n.T("menu.manual")
 	}
 	if steps > 1 {
-		return fmt.Sprintf(i18n.T("%d 秒×%d", "%d s×%d"), sec, steps)
+		return i18n.T("menu.seconds_per_step_times", "s", sec, "n", steps)
 	}
 	return formatSeconds(sec)
 }
@@ -841,16 +841,16 @@ func formatTimer(sec int) string {
 	h, m, s := sec/3600, sec/60%60, sec%60
 	var parts []string
 	if h > 0 {
-		parts = append(parts, fmt.Sprintf(i18n.T("%d 小時", "%d h"), h))
+		parts = append(parts, i18n.T("unit.hours", "n", h))
 	}
 	switch {
 	case m > 0 && h == 0 && s == 0:
-		parts = append(parts, fmt.Sprintf(i18n.T("%d 分鐘", "%d min"), m))
+		parts = append(parts, i18n.T("unit.minutes_long", "n", m))
 	case m > 0 || h > 0 && s > 0:
-		parts = append(parts, fmt.Sprintf(i18n.T("%d 分", "%d min"), m))
+		parts = append(parts, i18n.T("unit.minutes", "n", m))
 	}
 	if s > 0 || len(parts) == 0 {
-		parts = append(parts, fmt.Sprintf(i18n.T("%d 秒", "%d s"), s))
+		parts = append(parts, i18n.T("unit.seconds", "n", s))
 	}
 	return strings.Join(parts, " ")
 }
@@ -915,17 +915,17 @@ func (m *menuScene) start(a *App) {
 	switch a.cfg.Mode {
 	case ModeBurnIn:
 		if len(a.cfg.Program()) == 0 {
-			m.errMsg = i18n.T("請至少勾選一個圖樣", "Select at least one pattern.")
+			m.errMsg = i18n.T("menu.select_at_least_one_pattern")
 			return
 		}
 	case ModeCheck:
 		if len(a.cfg.CheckSequence()) == 0 {
-			m.errMsg = i18n.T("請至少勾選一個檢查項目", "Select at least one test item.")
+			m.errMsg = i18n.T("menu.select_at_least_one_test_item")
 			return
 		}
 	}
 	if err := a.cfg.Save(a.opts.ConfigPath); err != nil {
-		log.Printf("無法儲存設定: %v", err)
+		log.Print(i18n.T("log.cannot_save_settings", "err", err))
 	}
 	switch a.cfg.Mode {
 	case ModeScreensaver:
@@ -1075,16 +1075,16 @@ func (m *menuScene) Draw(a *App, screen *ebiten.Image) {
 	cfg := &a.cfg
 	switch cfg.Mode {
 	case ModeCheck:
-		p.text(i18n.T("檢查項目", "Tests"), colLabel, 178, 17, ui.ColorDim, ui.Left)
-		p.text(i18n.T("每階秒數", "Per step"), secondsX+75, 180, 15, ui.ColorDim, ui.Center)
+		p.text(i18n.T("menu.tests"), colLabel, 178, 17, ui.ColorDim, ui.Left)
+		p.text(i18n.T("menu.per_step"), secondsX+75, 180, 15, ui.ColorDim, ui.Center)
 	case ModeSpot:
-		p.text(i18n.T("方塊裡播放的圖樣（選一個）", "Pattern in the squares (pick one)"), colLabel, 178, 17, ui.ColorDim, ui.Left)
+		p.text(i18n.T("menu.pattern_in_the_squares_pick_one"), colLabel, 178, 17, ui.ColorDim, ui.Left)
 	default:
 		hdr := dimColor(cfg.Mode == ModeScreensaver)
-		p.text(i18n.T("圖樣", "Patterns"), colLabel, 178, 17, hdr, ui.Left)
-		col := i18n.T("每段秒數", "Duration")
+		p.text(i18n.T("menu.patterns"), colLabel, 178, 17, hdr, ui.Left)
+		col := i18n.T("menu.duration")
 		if cfg.Shuffle {
-			col = i18n.T("每輪秒數", "Per round")
+			col = i18n.T("menu.per_round")
 		}
 		p.text(col, secondsX+75, 180, 15, hdr, ui.Center)
 	}
@@ -1108,29 +1108,29 @@ func (m *menuScene) Draw(a *App, screen *ebiten.Image) {
 	switch cfg.Mode {
 	case ModeBurnIn:
 		total := cfg.Program().Total()
-		sum := fmt.Sprintf(i18n.T("一輪合計 %s，共 %d 個圖樣", "One round %s, %d patterns"), formatDuration(total), len(cfg.Program()))
+		sum := i18n.T("menu.one_round_patterns", "time", formatDuration(total), "n", len(cfg.Program()))
 		if cfg.Shuffle {
-			sum += i18n.T("，洗牌", ", shuffled")
+			sum += i18n.T("menu.shuffled")
 		}
 		p.text(sum, previewX, 432, 15, ui.ColorDim, ui.Left)
 	case ModeCheck:
 		p.text(checkSummary(cfg.CheckSequence()), previewX, 432, 15, ui.ColorDim, ui.Left)
 	case ModeSpot:
-		sum := i18n.T("沒有標記：方塊放在畫面中央", "No marks: one square in the center")
+		sum := i18n.T("menu.no_marks_one_square_in_the")
 		if n := cfg.MarkCount(); n > 0 {
-			sum = fmt.Sprintf(i18n.T("方塊放在 %d 個標記的位置", "Squares at %d marks"), n)
+			sum = i18n.T("menu.squares_at_marks", "n", n)
 		}
 		p.text(sum, previewX, 432, 15, ui.ColorDim, ui.Left)
 	}
 	if m.errMsg != "" {
 		p.text(m.errMsg, colLabel, 652, 17, ui.ColorError, ui.Left)
 	}
-	hint, hintColor := i18n.T("↑↓ 選擇　←→ 調整　空白鍵 勾選", "↑↓ select   ←→ adjust   Space toggle"), color.Color(ui.ColorBorder)
+	hint, hintColor := i18n.T("menu.select_adjust_space_toggle"), color.Color(ui.ColorBorder)
 	if cfg.Mode == ModeSpot {
-		hint = i18n.T("播放時：拖曳 移動方塊　點空白處 新增　右鍵 移除　滾輪 大小　← → 切換圖樣", "While playing: drag move square   click empty area add   right-click remove   wheel size   ← → pattern")
+		hint = i18n.T("menu.while_playing_drag_move_square_click")
 	}
 	if cfg.Mode == ModeCheck {
-		hint = i18n.T("檢查時：Enter／空白鍵 下一階　← 上一階　Esc 取消　點一下 標記　右鍵拖曳 調整灰階", "During tests: Enter / Space next   ← previous   Esc cancel   click mark   right-drag adjust gray")
+		hint = i18n.T("menu.during_tests_enter_space_next_previous")
 	}
 	if e := items[focus].edit; e != nil && !items[focus].disabled {
 		hint, hintColor = e.hint, ui.ColorDim
@@ -1149,12 +1149,18 @@ const (
 	hintLineH = 18.0
 )
 
-// wrapText 把文字依寬度換行，在標點（、，；）、全形空白與半形空白之後斷開。
+// wrapText 把文字依寬度換行，在標點（、，；。）、全形空白與半形空白之後斷開。
+// 有全形空白的文字（中日文的按鍵說明）以全形空白分隔項目，半形空白連接按鍵與動作（「按住 S 顯示」），
+// 所以不在半形空白斷開。
 func wrapText(s string, size, maxW float64) []string {
+	breaks := "、，；。　 "
+	if strings.ContainsRune(s, '　') {
+		breaks = "、，；。　"
+	}
 	var segs []string
 	start := 0
 	for i, r := range s {
-		if strings.ContainsRune("、，；　 ", r) {
+		if strings.ContainsRune(breaks, r) {
 			end := i + len(string(r))
 			segs = append(segs, s[start:end])
 			start = end
@@ -1196,9 +1202,9 @@ func checkSummary(seq []CheckStep) string {
 			total += checks.RetentionPatternSeconds * time.Second
 		}
 	}
-	s := fmt.Sprintf(i18n.T("共 %d 階，自動約 %s", "%d steps, about %s automatic"), steps, formatDuration(total))
+	s := i18n.T("menu.steps_about_automatic", "n", steps, "time", formatDuration(total))
 	if manual > 0 {
-		s += fmt.Sprintf(i18n.T("，手動 %d 階", ", %d manual"), manual)
+		s += i18n.T("menu.manual_count", "n", manual)
 	}
 	return s
 }
@@ -1262,7 +1268,7 @@ func (m *menuScene) spotItems(cfg *Config) []item {
 		const y = 466.0
 		dec := func() { cfg.SpotSize = step(spotSizeChoices, nearest(spotSizeChoices, cfg.SpotSize), -1) }
 		inc := func() { cfg.SpotSize = step(spotSizeChoices, nearest(spotSizeChoices, cfg.SpotSize), 1) }
-		label := i18n.T("方塊大小", "Square size")
+		label := i18n.T("menu.square_size")
 		lw, _ := ui.Measure(label, 17)
 		selX := previewX + max(100, lw+16)
 		clicks, d := selector(selX, y, previewX+previewW-selX, func() string { return fmt.Sprintf("%d px", cfg.SpotSize) }, dec, inc, false)
@@ -1280,9 +1286,9 @@ func (m *menuScene) spotItems(cfg *Config) []item {
 	}
 
 	// 標記：方塊放在標記的位置（播放時移動、新增、移除方塊也會改寫標記）
-	items = append(items, button(ui.Rect{X: previewX + previewW - 150, Y: 497, W: 150, H: 28}, i18n.T("清除全部標記", "Clear all marks"), false, func() { cfg.ClearMarks() }, cfg.MarkCount() == 0))
+	items = append(items, button(ui.Rect{X: previewX + previewW - 150, Y: 497, W: 150, H: 28}, i18n.T("menu.clear_all_marks"), false, func() { cfg.ClearMarks() }, cfg.MarkCount() == 0))
 	items[len(items)-1].draw = wrapDraw(items[len(items)-1].draw, func(p *painter) {
-		p.text(fmt.Sprintf(i18n.T("標記 %d 個", "%d marks"), cfg.MarkCount()), previewX, 500, 17, ui.ColorDim, ui.Left)
+		p.text(i18n.T("menu.marks_count", "n", cfg.MarkCount()), previewX, 500, 17, ui.ColorDim, ui.Left)
 	})
 
 	return append(items, m.bottomItems(cfg, &cfg.SpotTimerSeconds, false)...)
