@@ -49,7 +49,11 @@
 ### 下次可以做
 - macOS（Apple Silicon、Intel）、Ubuntu（X11、Wayland）實機測試，見下方清單。
 - macOS／Linux 讀取螢幕名稱與 EDID；兩台相同解析度螢幕的對應問題（見「已知限制」）。
-- GitHub repo 頁面的 About（說明、網站、topics），讓別人搜尋得到（還沒跟使用者討論）。
+- GitHub repo 頁面的 About（2026-12-09 使用者決定先不設定）。內容已擬好、使用者選過：
+  - Description：`Reduce temporary image retention and stuck pixels with real-time full-screen repair patterns, spot repair squares and display test screens. Single executable for Windows, macOS and Linux, GPU-rendered at native resolution.`
+  - Website：`https://github.com/The78estHerry/go-screen-burn-in-fixer/releases/latest`
+  - Topics：image-retention、stuck-pixels、dead-pixels、burn-in、oled、screen-test、monitor-test、go、golang、ebitengine、gpu、shader、windows、macos、linux、cross-platform
+  - 用 API 改要 fine-grained token 的 Administration（write）權限，目前的 token 沒有（403）；建議使用者在網頁上自己填。
 - `-dry-run` 倒數結束後，即使是帶參數執行也會回到選單（不會自動結束）；是 0.4.0 以前就有的行為，要不要改成直接結束可以問使用者。
 
 ## 需要使用者實機確認
