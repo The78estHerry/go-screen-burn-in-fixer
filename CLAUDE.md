@@ -308,4 +308,4 @@ go build -trimpath -ldflags "-s -w -H windowsgui" -o dist/go-screen-burn-in-fixe
 - [x] 局部修復模式與 `solid-flash` 圖樣（第 14 節，2026-12-09）
 - [x] 局部修復的實機確認（Windows，2026-12-09 使用者確認）
 - [x] 語言包（0.5.0，2026-12-09）：改用 go-desktop-kit 的 `desktop/i18n`、加入日文、預設跟著系統語言、記錄也翻譯（第 13 節）
-- [ ] 語言包的實機確認
+- [x] 語言包的實機確認（Windows，2026-12-09 使用者確認）

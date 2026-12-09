@@ -102,6 +102,7 @@ def linux_tar(goarch, ver):
         add(binary, f"{top}/{NAME}", 0o755)
         add(os.path.join(ROOT, "LICENSE"), f"{top}/LICENSE", 0o644)
         add(os.path.join(ROOT, "internal", "ui", "NotoSansTC-LICENSE.txt"), f"{top}/NotoSansTC-LICENSE.txt", 0o644)
+        add(os.path.join(ROOT, "internal", "ui", "NotoSansJP-LICENSE.txt"), f"{top}/NotoSansJP-LICENSE.txt", 0o644)
     return out
 
 
