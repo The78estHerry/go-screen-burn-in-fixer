@@ -330,8 +330,8 @@ func TestLoadConfigSpot(t *testing.T) {
 	if c.Mode != ModeSpot || c.SpotPattern != DefaultSpotPattern || c.SpotSize != 512 || c.SpotTimerSeconds != DefaultSpotTimerSeconds {
 		t.Errorf("normalize 錯誤: %q %q %d %d", c.Mode, c.SpotPattern, c.SpotSize, c.SpotTimerSeconds)
 	}
-	c = load(`{"mode":"spot","spotPattern":"color-flash","spotSize":100,"spotTimerSeconds":90}`)
-	if c.SpotPattern != "color-flash" || c.SpotSize != 100 || c.SpotTimer().Seconds() != 90 {
+	c = load(`{"mode":"spot","spotPattern":"solid-flash","spotSize":100,"spotTimerSeconds":90}`)
+	if c.SpotPattern != "solid-flash" || c.SpotSize != 100 || c.SpotTimer().Seconds() != 90 {
 		t.Errorf("有效值被改掉: %q %d %d", c.SpotPattern, c.SpotSize, c.SpotTimerSeconds)
 	}
 }

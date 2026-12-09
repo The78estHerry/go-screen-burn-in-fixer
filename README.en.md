@@ -40,7 +40,7 @@ A 3-second preview video of every screen is in [`previews/`](previews/README.md)
 | `hstripes` / `hstripes-fine` | Randomly colored horizontal stripes (4 px / 1 px wide) |
 | `cross` / `cross-fine` | Vertical and horizontal stripes combined into a cross grid (4 px / 1 px wide) |
 | `solid-cycle` | Full screen red → green → blue → white → black |
-| `color-flash` | Rapid flashing: red, green, blue, white, black every frame |
+| `solid-flash` | Rapid flashing: red, green, blue, white, black every frame |
 | `moving-bar` | A white bar on black, sweeping horizontally and vertically in turn |
 
 ### Test screens

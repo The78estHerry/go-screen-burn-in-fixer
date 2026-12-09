@@ -93,7 +93,7 @@ func (g *snapshotGame) Update() error {
 	spotCfg.MonitorMarks = map[string][]Mark{a.playKey(): {{X: 300, Y: 360}, {X: 720, Y: 560}}}
 	spotMenu := newMenuScene(a)
 	spotMenu.focus = 3 + len(spotCfg.Segments) // 圖樣之後的「方塊大小」
-	spot := newSpotScene(a, "color-flash", spotCfg.SpotSize, spotCfg.SpotTimer())
+	spot := newSpotScene(a, "solid-flash", spotCfg.SpotSize, spotCfg.SpotTimer())
 	spot.spots = spotCfg.MonitorMarks[a.playKey()]
 	spot.info = newInfoBar(InfoAlways)
 	spot.frame = 1

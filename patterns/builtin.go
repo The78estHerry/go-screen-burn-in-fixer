@@ -61,7 +61,7 @@ func init() {
 		}
 	}
 	Register(solidCycle{})
-	Register(colorFlash{})
+	Register(solidFlash{})
 	Register(newShaderPattern("moving-bar", i18n.Text{ZH: "黑底白色色條，水平、垂直輪流掃過螢幕", EN: "White bar on black sweeping horizontally, then vertically"}, movingBarSrc, func() map[string]any {
 		return map[string]any{"Period": float32(movingBarPeriod), "BarFrac": float32(movingBarFrac)}
 	}))
@@ -88,17 +88,17 @@ func (solidCycle) Draw(dst *ebiten.Image, st State) {
 	dst.Fill(solidColors[i])
 }
 
-// colorFlash：每一格依序切換紅 → 綠 → 藍 → 白 → 黑。
+// solidFlash：每一格依序切換紅 → 綠 → 藍 → 白 → 黑。
 // （JScreenFix 的方塊其實是每個像素隨機 8 色、約每 10 ms 換一次，等同 rgb-noise；這個圖樣不是它的做法。）
 // 和 solid-cycle 用同樣的顏色，但每格就換一次（60Hz 螢幕每種顏色只停 1/60 秒），
 // 讓每個子像素以最快的速度在全亮與全暗之間切換。
-type colorFlash struct{}
+type solidFlash struct{}
 
-func (colorFlash) Name() string { return "color-flash" }
-func (colorFlash) Description() string {
+func (solidFlash) Name() string { return "solid-flash" }
+func (solidFlash) Description() string {
 	return i18n.T("每格依序切換紅、綠、藍、白、黑的快速變色", "Rapid flashing: red, green, blue, white, black every frame")
 }
 
-func (colorFlash) Draw(dst *ebiten.Image, st State) {
+func (solidFlash) Draw(dst *ebiten.Image, st State) {
 	dst.Fill(solidColors[st.Frame%len(solidColors)])
 }

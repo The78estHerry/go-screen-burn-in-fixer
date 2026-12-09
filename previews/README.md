@@ -22,7 +22,7 @@
 | [cross.mp4](cross.mp4) | `cross` | 直條紋 XOR 橫條紋，形成十字格紋（寬 4 像素） |
 | [cross-fine.mp4](cross-fine.mp4)（[2x](cross-fine-2x.mp4)） | `cross-fine` | 同上，寬 1 像素 |
 | [solid-cycle.mp4](solid-cycle.mp4) | `solid-cycle` | 全螢幕紅 → 綠 → 藍 → 白 → 黑，每種顏色 0.5 秒 |
-| [color-flash.mp4](color-flash.mp4) | `color-flash` | 每格依序切換紅、綠、藍、白、黑（60Hz 時每種顏色 1/60 秒） |
+| [solid-flash.mp4](solid-flash.mp4) | `solid-flash` | 每格依序切換紅、綠、藍、白、黑（60Hz 時每種顏色 1/60 秒） |
 | [moving-bar.mp4](moving-bar.mp4) | `moving-bar` | 黑底白色色條，每 1.5 秒掃過一趟，水平、垂直輪流 |
 
 ## 檢查畫面
